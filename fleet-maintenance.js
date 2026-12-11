@@ -53,7 +53,7 @@ function pill(x){return '<span class="pill '+x.color+'">'+esc(x.label)+'</span>'
 function editButtons(kind,id){const x=esc(id);return '<div class="table-buttons"><button class="icon-btn" data-edit="'+kind+'" data-id="'+x+'" title="Modifier">✎</button><button class="icon-btn danger" data-delete="'+kind+'" data-id="'+x+'" title="Supprimer">♲</button></div>'}
 function audit(action,entity,description){db.audit.unshift({id:uuid(),time:new Date().toISOString(),action,entity,description:String(description).slice(0,350)});db.audit=db.audit.slice(0,300)}
 function draw(){
- const m=db.maintenances.map(x=>({x,s:maintStatus(x)})).sort((a,b)=>a.s.sort-b.s.sort);
+ const m=db.maintenances.map(x=>({x,s:maintStatus(x)})).sort((a,b)=>String(b.x.date||'').localeCompare(String(a.x.date||''))||String(b.x.id||'').localeCompare(String(a.x.id||'')));
  const ds=db.documents.map(x=>({x,s:docStatus(x)})).sort((a,b)=>a.s.sort-b.s.sort);
  $('stat-total').textContent=nf(db.vehicles.length);
  $('stat-active').textContent=nf(db.vehicles.filter(x=>x.status==='Actif').length);
@@ -91,17 +91,31 @@ const selectInput=(name,label,value,choices)=>'<div class="field"><label for="f_
 const vehicleChoices=()=>[{value:'',label:'Choisir un véhicule'},...db.vehicles.map(x=>({value:x.id,label:x.plate||x.model||'Sans immatriculation'}))];
 function openDrawer(kind,id=null){mode=kind;editingId=id;
  const o=(kind==='mileage'?vehicle(id):id?db[kind==='maintenance'?'maintenances':kind==='document'?'documents':'vehicles'].find(x=>x.id===id):null)||{};
- $('drawer-title').textContent=(id?'Modifier ':'Ajouter ')+({maintenance:'un entretien',vehicle:'un véhicule',document:'un document',mileage:'un kilométrage'}[kind]||'');
- $('drawer-hint').textContent=kind==='mileage'?'Correction manuelle du compteur véhicule.':'Corrigez librement les informations. Un historique est conservé.';
+ $('drawer-title').textContent=kind==='mileage'?'Actualiser le kilométrage':(id?'Modifier ':'Ajouter ')+({maintenance:'un entretien',vehicle:'un véhicule',document:'un document'}[kind]||'');
+ $('drawer-hint').textContent=kind==='mileage'?'Sélectionnez un camion et indiquez la valeur réelle de son compteur. Les alertes de vidange se recalculent automatiquement.':'Corrigez librement les informations. Un historique est conservé.';
  let html='';
  if(kind==='maintenance'){html=selectInput('vehicleId','Véhicule *',o.vehicleId||'',vehicleChoices())+selectInput('type',"Type d’entretien *",o.type||'Vidange',['Vidange','Révision','Freinage','Pneus','Suspension','Filtre','Réparation','Autre'])+'<div class="formgrid">'+textInput('date',"Date de l'intervention *",o.date||iso(),{type:'date',required:true})+textInput('km','Kilométrage au moment',o.km,{type:'number'})+textInput('nextKm','Prochaine échéance (km)',o.nextKm,{type:'number'})+textInput('nextDate','Prochaine date',o.nextDate,{type:'date'})+textInput('cost','Coût total (FCFA)',o.cost==null?0:o.cost,{type:'number'})+textInput('garage','Garage / atelier',o.garage||'')+'</div>'+textArea('note','Observations / pièces changées',o.note);}
  else if(kind==='vehicle'){html='<div class="formgrid">'+textInput('plate','Immatriculation *',o.plate||'',{required:true})+selectInput('type','Type véhicule',o.type||'Tracteur',['Tracteur','Plateau nu','Tautliner','Fourgon','Autre'])+textInput('brand','Marque',o.brand)+textInput('model','Modèle',o.model)+textInput('year','Année',o.year,{type:'number'})+textInput('vin','Numéro de châssis',o.vin)+textInput('km','Kilométrage actuel',o.km,{type:'number'})+textInput('driver','Chauffeur attitré',o.driver)+'</div>'+selectInput('status','Statut',o.status||'Actif',['Actif','En maintenance','Immobilisé','À vendre']);}
  else if(kind==='document'){html=selectInput('vehicleId','Véhicule',o.vehicleId||'',vehicleChoices())+selectInput('kind','Type de document',o.kind||'Assurance',['Assurance','Visite technique','Licence nationale','Licence internationale','Agrément transport','Carte grise','Autre'])+'<div class="formgrid">'+textInput('start','Date de début',o.start,{type:'date'})+textInput('end',"Date d’expiration",o.end,{type:'date'})+'</div>'+textArea('note','Observations',o.note)+'<div class="field attachment-box"><label for="f_attachment">📎 Joindre le fichier (PDF ou photo)</label><input id="f_attachment" name="attachment" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"><div class="attachment-help">PDF, JPG, PNG ou WEBP · 10 Mo maximum. Stockage local de test.</div>'+(o.fileName?'<div class="attachment-current">📎 '+esc(o.fileName)+' <button type="button" class="btn compact" data-open-file="'+esc(o.id)+'">Ouvrir</button></div><label class="attachment-remove"><input type="checkbox" name="removeAttachment" value="yes"> Retirer le fichier actuel</label>':'')+'</div>';}
- else if(kind==='mileage'){html='<div class="record" style="margin-bottom:15px"><strong>'+esc(o.plate||'—')+'</strong><span class="muted">'+nf(o.km)+' km actuellement</span></div>'+textInput('km','Nouveau kilométrage *',o.km,{type:'number',required:true});}
+ else if(kind==='mileage'){
+  html=selectInput('vehicleId','Choisir le camion *',o.id||'',vehicleChoices())
+    +'<div id="mileage-current" class="record" aria-live="polite" style="margin:0 0 15px"><strong>'+esc(o.plate||'Aucun camion sélectionné')+'</strong><span class="muted">'+(o.id&&o.km!=null?nf(o.km)+' km actuellement':'Sélectionnez un camion ci-dessus')+'</span></div>'
+    +textInput('km','Nouveau kilométrage au compteur *','',{type:'number',required:true,placeholder:'Ex. 405000'})
+    +'<p class="subtitle" style="margin:0 0 16px">Ce compteur sert au suivi de la flotte et au calcul des prochaines échéances kilométriques. Il ne crée pas une nouvelle vidange. Pour corriger le kilométrage d’une ancienne vidange, ouvrez plutôt sa fiche dans « Entretiens ».</p>';
+}
  $('form-fields').innerHTML=html;
+ if(kind==='mileage'&&$('f_km'))$('f_km').disabled=!o.id;
  $('delete-area').innerHTML=(id&&kind!=='mileage')?'<button type="button" class="btn danger" style="width:100%" data-delete="'+kind+'" data-id="'+esc(id)+'">♲ Supprimer cet enregistrement</button>':'';
  $('drawer-overlay').classList.add('show');$('drawer-overlay').setAttribute('aria-hidden','false');setTimeout(()=>{const f=$('form-fields').querySelector('input,select');if(f)f.focus()},30);
 }
+$('form-fields').addEventListener('change',(event)=>{
+ if(mode!=='mileage'||event.target.id!=='f_vehicleId')return;
+ const v=vehicle(event.target.value);
+ const current=$('mileage-current');
+ if(current)current.innerHTML='<strong>'+esc(v?.plate||'Aucun camion sélectionné')+'</strong><span class="muted">'+(v?(v.km==null?'Compteur non renseigné':nf(v.km)+' km actuellement'):'Sélectionnez un camion ci-dessus')+'</span>';
+ const input=$('f_km');
+ if(input){input.value='';input.disabled=!v}
+});
 function textArea(name,label,value){return '<div class="field"><label for="f_'+name+'">'+esc(label)+'</label><textarea name="'+name+'" id="f_'+name+'" rows="3" maxlength="500">'+esc(value||'')+'</textarea></div>'}
 function closeDrawer(){$('drawer-overlay').classList.remove('show');$('drawer-overlay').setAttribute('aria-hidden','true');mode=null;editingId=null;$('edit-form').reset()}
 function field(form,k){return form.get(k)?.toString().trim()||''}
@@ -110,7 +124,17 @@ function mark(action,entity,summary,previous){audit(action,entity,summary);persi
 function notify(summary,before){if(undoTimeout)clearTimeout(undoTimeout);lastUndo=before;fileUndoRecent=fileUndoPending;fileUndoPending=null;const slot=$('toast-slot');slot.innerHTML='<div class="toast"><span>✓ '+esc(summary)+'</span>'+(before?'<button id="undo-action">Annuler (10 s)</button>':'')+'<button id="close-toast" aria-label="Fermer">✕</button></div>';undoTimeout=setTimeout(()=>{lastUndo=null;const b=$('undo-action');if(b)b.remove()},10000)}
 function mutate(kind,old,next){let list=kind==='vehicle'?db.vehicles:kind==='maintenance'?db.maintenances:db.documents;let i=list.findIndex(x=>x.id===next.id);if(i>=0)list[i]=next;else list.push(next)}
 $('edit-form').addEventListener('submit',async(e)=>{e.preventDefault();if(!mode)return;const form=new FormData(e.currentTarget),before=JSON.stringify(db),k=mode,id=editingId||uuid();let next;
- if(k==='mileage'){let v=vehicle(id),km=num(field(form,'km'));if(!v||km===null){alert('Kilométrage invalide.');return}next={...v,km};mutate('vehicle',v,next);mark('Kilométrage corrigé','vehicle',v.plate+' : '+nf(v.km)+' → '+nf(km)+' km',before);return}
+ if(k==='mileage'){
+  let v=vehicle(field(form,'vehicleId')||id),km=num(field(form,'km'));
+  if(!v){alert('Sélectionnez d’abord le camion à actualiser.');return}
+  if(km===null){alert('Indiquez un kilométrage valide.');return}
+  if(v.km!=null&&km===Number(v.km)){alert('Le kilométrage saisi est identique au compteur enregistré.');return}
+  if(v.km!=null&&km<Number(v.km)&&!confirm('Ce kilométrage est inférieur à celui actuellement enregistré ('+nf(v.km)+' km). Confirmez-vous une correction ?'))return;
+  next={...v,km};
+  mutate('vehicle',v,next);
+  mark('Kilométrage actualisé','vehicle',v.plate+' : '+(v.km==null?'non renseigné':nf(v.km)+' km')+' → '+nf(km)+' km',before);
+  return
+}
  if(k==='vehicle'){let plate=field(form,'plate').toUpperCase(),km=num(field(form,'km'));if(!plate){alert("L'immatriculation est obligatoire.");return}if(db.vehicles.some(x=>x.plate===plate&&x.id!==id)){alert('Cette immatriculation existe déjà.');return}let yr=num(field(form,'year'));next={id,plate,type:field(form,'type'),brand:field(form,'brand'),model:field(form,'model'),year:yr,vin:field(form,'vin'),km,driver:field(form,'driver'),status:field(form,'status')};}
  if(k==='maintenance'){if(!field(form,'vehicleId')||!field(form,'type')||!field(form,'date')){alert('Véhicule, type et date sont obligatoires.');return}next={id,vehicleId:field(form,'vehicleId'),type:field(form,'type'),date:field(form,'date'),km:num(field(form,'km')),nextKm:num(field(form,'nextKm')),nextDate:field(form,'nextDate'),cost:num(field(form,'cost'))||0,garage:field(form,'garage'),note:field(form,'note')};}
  if(k==='document'){if(!field(form,'kind')){alert('Précisez le type de document.');return}let start=field(form,'start'),end=field(form,'end');if(start&&end&&end<start){alert("La date d'expiration précède la date de début.");return}next={id,vehicleId:field(form,'vehicleId'),kind:field(form,'kind'),start,end,note:field(form,'note')};const old=db.documents.find(x=>x.id===id);if(old?.fileName){next.fileName=old.fileName;next.fileType=old.fileType;next.fileSize=old.fileSize;}}
