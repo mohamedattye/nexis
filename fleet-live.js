@@ -251,7 +251,7 @@ $('login-form').addEventListener('submit',async e=>{
 $('signup-button').addEventListener('click',async()=>{
  const email=$('login-email').value.trim(),password=$('login-password').value;
  if(!email||password.length<6){errBox('auth-error','Indiquez votre e-mail et un mot de passe d’au moins 6 caractères.');return}
- const {error}=await client.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}});
+ const {error}=await client.auth.signUp({email,password});
  if(error){errBox('auth-error',error.message);return}
  errBox('auth-error','Compte demandé. Vérifiez l’e-mail de confirmation, puis connectez-vous. Votre accès aux données doit ensuite être validé par l’administrateur.');
 });
