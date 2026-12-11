@@ -108,7 +108,41 @@ function delMove(moveId){const m=db.moves.find(x=>x.id===moveId);if(!m)return;if
 function archive(itemId){const i=db.items.find(x=>x.id===itemId);if(!i)return;const n=JSON.parse(JSON.stringify(db)),x=n.items.find(x=>x.id===itemId);if(i.archived){x.archived=false;persist(n,'Référence réactivée : '+i.name);return}const q=stock(itemId);if(!confirm('Archiver « '+i.name+' » ? Son historique reste disponible.'+(q?' Stock restant : '+unitFmt(q,i.unit):'')))return;x.archived=true;persist(n,'Référence archivée : '+i.name)}
 function exportJson(){download('NEXIS_Stock_Atelier_'+date()+'.json',JSON.stringify({version:1,exportedAt:new Date().toISOString(),stock:db},null,2))}
 function csvExport(history){const rows=history?[['Date','Type','Référence','Article','Variation','Unité','Camion','Entretien','Note'],...db.moves.map(m=>{const i=db.items.find(x=>x.id===m.itemId);return [m.on,m.kind,i?.ref,i?.name,m.delta,i?.unit,plate(m.vehicleId),m.maintenanceId,m.note]})]:[['Référence','Article','Catégorie','Unité','Stock actuel','Stock minimum','Prix unitaire','Marque','Emplacement'],...db.items.filter(x=>!x.archived).map(i=>[i.ref,i.name,i.category,i.unit,stock(i.id),i.min,i.price,i.brand,i.location])];download('NEXIS_Stock_'+(history?'Mouvements':'Articles')+'_'+date()+'.csv',csv(rows),'text/csv;charset=utf-8')}
-async function importJson(e){const file=e.target.files?.[0];e.target.value='';if(!file)return;try{if(file.size>3000000)throw Error('Fichier trop volumineux.');const raw=JSON.parse(await file.text()),s=raw.stock||raw;if(!Array.isArray(s.items)||!Array.isArray(s.moves))throw Error('Fichier de stock NEXIS non reconnu.');if(!confirm('Importer le stock ? Les références existantes seront conservées. Les doublons par identifiant seront ignorés.'))return;const n=JSON.parse(JSON.stringify(db)),ids=new Set(n.items.map(x=>x.id)),refs=new Set(n.items.map(x=>x.ref).filter(Boolean));let added=0,moves=0;for(const i of s.items){if(!i?.id||!i.name||ids.has(i.id)||(i.ref&&refs.has(i.ref)))continue;n.items.push(i);ids.add(i.id);if(i.ref)refs.add(i.ref);added++}const mids=new Set(n.moves.map(x=>x.id));for(const m of s.moves){if(!m?.id||!ids.has(m.itemId)||mids.has(m.id))continue;n.moves.push(m);mids.add(m.id);moves++}persist(n,'Import : '+added+' produits, '+moves+' mouvements');}catch(err){alert('Import refusé : '+err.message)}}
+async function importJson(e){
+ const file=e.target.files?.[0];e.target.value='';if(!file)return;
+ try{
+  if(file.size>3000000)throw Error('Fichier trop volumineux.');
+  const raw=JSON.parse(await file.text()),source=raw.stock||raw;
+  if(!Array.isArray(source.items)||!Array.isArray(source.moves))throw Error('Fichier de stock NEXIS non reconnu.');
+  if(source.items.length>2000||source.moves.length>30000)throw Error('Trop de lignes pour cet import.');
+  if(!confirm('Importer ce stock ? Les articles existants seront conservés, et les mouvements reconnus seront ignorés.'))return;
+  const next=JSON.parse(JSON.stringify(db));
+  const ids=new Set(next.items.map(x=>x.id)),refs=new Map(next.items.filter(x=>x.ref).map(x=>[String(x.ref).trim().toUpperCase(),x.id]));
+  const mapping=new Map();let added=0,moves=0,skipped=0;
+  for(const i of source.items){
+   if(!i||typeof i.id!=='string'||!i.id.trim()||!i.name)continue;
+   let match=ids.has(i.id)?i.id:(i.ref?refs.get(String(i.ref).trim().toUpperCase()):null);
+   if(match){mapping.set(i.id,match);skipped++;continue}
+   if(!units.includes(i.unit)||!cats.includes(i.category))throw Error('Unité ou catégorie non reconnue : '+i.name);
+   if(num(i.opening)==null||num(i.min)==null)throw Error('Quantité de stock manquante : '+i.name);
+   next.items.push({...i});ids.add(i.id);mapping.set(i.id,i.id);
+   if(i.ref)refs.set(String(i.ref).trim().toUpperCase(),i.id);
+   added++;
+  }
+  const mids=new Set(next.moves.map(x=>x.id));
+  for(const m of source.moves){
+   if(!m||typeof m.id!=='string'||mids.has(m.id))continue;
+   const itemId=mapping.get(m.itemId)|| (ids.has(m.itemId)?m.itemId:null);
+   if(!itemId){skipped++;continue}
+   if(!['in','out','adjust'].includes(m.kind)||typeof m.delta!=='number'||!Number.isFinite(m.delta)||!/^\d{4}-\d{2}-\d{2}$/.test(m.on))throw Error('Mouvement invalide dans le fichier.');
+   const copy={...m,itemId};
+   next.moves.push(copy);mids.add(m.id);moves++;
+  }
+  // No current record is overwritten; check every historical balance before saving.
+  persist(next,'Import : '+added+' produits, '+moves+' mouvements ('+skipped+' déjà présents / ignorés)');
+  alert(added+' références et '+moves+' mouvements ajoutés. '+skipped+' entrées déjà présentes ou ignorées.');
+ }catch(err){alert('Import refusé : '+(err?.message||String(err)))}
+}
 document.addEventListener('click',e=>{
  if(e.target.id==='stock-undo'&&previous){try{localStorage.setItem(K,previous);db=JSON.parse(previous);render();toast('Modification annulée',null)}catch(err){alert(err.message)}return}
  if(e.target.id==='stock-toast-close'){$('stock-toast').innerHTML='';return}
