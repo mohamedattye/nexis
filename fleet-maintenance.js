@@ -86,6 +86,7 @@ function draw(){
  drawTab();
 }
 function drawTab(){
+ if($('payment-panel'))$('payment-panel').classList.toggle('hidden',tab!=='overview');
  ['grid-top','middle','bottom'].forEach(id=>$(id).classList.remove('hidden'));
  $('panel-vehicles').classList.remove('hidden');$('panel-audit').classList.remove('hidden');$('panel-maint-list').classList.remove('hidden');$('panel-doc-list').classList.remove('hidden');
  $('middle').style.gridTemplateColumns='';$('bottom').style.gridTemplateColumns='';
