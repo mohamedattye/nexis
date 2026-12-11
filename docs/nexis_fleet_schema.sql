@@ -42,6 +42,9 @@ create table if not exists public.nexis_fleet_documents (
  created_at timestamptz not null default now(),
  updated_at timestamptz not null default now()
 );
+-- Import ID references protect already corrected maintenance and document records on rerun.
+alter table public.nexis_fleet_maintenance add column if not exists source_ref text unique;
+alter table public.nexis_fleet_documents add column if not exists source_ref text unique;
 create table if not exists public.nexis_fleet_audit (
  id bigint generated always as identity primary key,
  entity text not null, record_id uuid not null,
