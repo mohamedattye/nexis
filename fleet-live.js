@@ -23,7 +23,7 @@ async function loadSession(){
  if(accessError){show('auth');errBox('auth-error','Impossible de vérifier les droits : '+accessError.message);return}
  if(!access){role=null;$('pending-email').textContent='Compte : '+user.email+' · Identifiant : '+user.id;show('no-access');return}
  role=access.role;$('role').textContent=role==='admin'?'Administrateur':role==='operator'?'Direction opérationnelle':'Consultation';
- document.querySelectorAll('.write-action').forEach(b=>b.classList.toggle('hidden',role==='viewer'));
+ document.querySelectorAll('.write-action').forEach(b=>b.classList.toggle('hidden',role==='viewer'));if($('import-label'))$('import-label').classList.toggle('hidden',role!=='admin');
  show('workspace');
  await refresh();
 }
@@ -174,6 +174,72 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 $('vehicle-search').addEventListener('input',()=>role&&render());
 $('maintenance-search').addEventListener('input',()=>role&&render());
 $('refresh').addEventListener('click',refresh);
+
+/* Excel-to-NEXIS import: admin only, never overwrite operational corrections. */
+async function importFleetBackup(evt) {
+ const file=evt.target.files?.[0];evt.target.value='';
+ if(!file)return;
+ if(role!=='admin'){alertMsg("Import réservé à l'administrateur NEXIS.",true);return}
+ if(file.size>3000000){alertMsg('Le fichier JSON est trop volumineux.',true);return}
+ let payload;
+ try{payload=JSON.parse(await file.text())}catch(e){alertMsg('JSON non valide : '+e.message,true);return}
+ if(!payload||!Array.isArray(payload.vehicles)||!Array.isArray(payload.maintenances)||!Array.isArray(payload.documents)){alertMsg('Format attendu : véhicules, entretiens et documents issus du suivi NEXIS.',true);return}
+ if(payload.vehicles.length>250||payload.maintenances.length>10000||payload.documents.length>10000){alertMsg('Fichier trop volumineux pour cet import initial.',true);return}
+ const message="Importer les données du suivi Excel dans les tables NEXIS sécurisées ?\n\nLes plaques existantes seront réutilisées, aucune fiche existante ne sera écrasée, et les interventions déjà importées seront ignorées. Vérifiez ensuite les échéances et la plaque provisoire WEKA.";
+ if(!confirm(message))return;
+ const button=$('import-label');if(button)button.style.opacity='.45';
+ const result={vehicles:0,maintenances:0,documents:0,skipped:0,errors:[]};
+ try{
+  let map=new Map();
+  const existing=await client.from('nexis_fleet_vehicles').select('id,plate');
+  if(existing.error)throw existing.error;
+  let plates=new Map((existing.data||[]).map(v=>[v.plate.trim().toUpperCase(),v.id]));
+  for(const v of payload.vehicles){
+   if(!v?.id||!String(v.plate||'').trim()){result.errors.push('Véhicule sans identifiant ou immatriculation');continue}
+   let plateNumber=String(v.plate).trim().toUpperCase();
+   let id=plates.get(plateNumber);
+   if(!id){
+    const record={plate:plateNumber,vehicle_type:String(v.type||'Tracteur'),brand:v.brand||null,model:v.model||null,model_year:v.year||null,vin:v.vin||null,odometer_km:v.km??null,driver_name:v.driver||null,status:['Actif','En maintenance','Immobilisé','À vendre'].includes(v.status)?v.status:'Actif'};
+    const add=await client.from('nexis_fleet_vehicles').insert(record).select('id').single();
+    if(add.error){
+     if(add.error.code==='23505'){const again=await client.from('nexis_fleet_vehicles').select('id').eq('plate',plateNumber).single();if(again.error){result.errors.push(plateNumber+' : '+again.error.message);continue}id=again.data.id}
+     else{result.errors.push(plateNumber+' : '+add.error.message);continue}
+    }else{id=add.data.id;result.vehicles++}
+    plates.set(plateNumber,id);
+   }else result.skipped++;
+   map.set(String(v.id),id);
+  }
+  const existingM=await client.from('nexis_fleet_maintenance').select('source_ref').not('source_ref','is',null);
+  if(existingM.error)throw existingM.error;
+  const seenM=new Set((existingM.data||[]).map(x=>x.source_ref));
+  for(const m of payload.maintenances){
+   const ref='nexis-excel:'+String(m.id||'');
+   const vid=map.get(String(m.vehicleId));
+   if(!m?.id||!vid||!m.date){result.errors.push('Entretien '+String(m?.id||'?')+' : véhicule/date manquant');continue}
+   if(seenM.has(ref)){result.skipped++;continue}
+   const row={source_ref:ref,vehicle_id:vid,kind:String(m.type||'Entretien'),performed_on:m.date,performed_km:m.km??null,next_due_km:m.nextKm??null,next_due_on:m.nextDate||null,cost_fcfa:Number(m.cost)||0,garage:m.garage||null,notes:m.note||null};
+   const x=await client.from('nexis_fleet_maintenance').insert(row);
+   if(x.error){if(x.error.code==='23505'){result.skipped++;seenM.add(ref)}else result.errors.push('Entretien '+m.id+' : '+x.error.message)}else{result.maintenances++;seenM.add(ref)}
+  }
+  const existingD=await client.from('nexis_fleet_documents').select('source_ref').not('source_ref','is',null);
+  if(existingD.error)throw existingD.error;
+  const seenD=new Set((existingD.data||[]).map(x=>x.source_ref));
+  for(const d of payload.documents){
+   const ref='nexis-excel:'+String(d.id||'');
+   if(!d?.id){result.errors.push('Document sans identifiant');continue}
+   if(seenD.has(ref)){result.skipped++;continue}
+   if(d.vehicleId&&!map.has(String(d.vehicleId))){result.errors.push('Document '+d.id+' : véhicule introuvable');continue}
+   const row={source_ref:ref,vehicle_id:d.vehicleId?map.get(String(d.vehicleId)):null,kind:String(d.kind||'Document'),valid_from:d.start||null,expires_on:d.end||null,notes:d.note||null};
+   const x=await client.from('nexis_fleet_documents').insert(row);
+   if(x.error){if(x.error.code==='23505'){result.skipped++;seenD.add(ref)}else result.errors.push('Document '+d.id+' : '+x.error.message)}else{result.documents++;seenD.add(ref)}
+  }
+  await refresh();
+  alert('Import terminé.\nVéhicules ajoutés : '+result.vehicles+'\nEntretiens ajoutés : '+result.maintenances+'\nDocuments ajoutés : '+result.documents+'\nDéjà présents : '+result.skipped+'\nErreurs : '+result.errors.length+(result.errors.length?'\n\n'+result.errors.slice(0,7).join('\n'):'')+'\n\nAttention : le fichier Excel ne contient pas les dates de paiement ni les montants des assurances. Renseignez-les dans les fiches.');
+ }catch(err){alertMsg("Import interrompu : "+(err.message||String(err))+" — les lignes déjà ajoutées sont conservées.",true)}
+ finally{if(button)button.style.opacity='1'}
+}
+$('fleet-import').addEventListener('change',importFleetBackup);
+
 async function logout(){await client.auth.signOut();user=null;role=null;show('auth')}
 $('logout').addEventListener('click',logout);$('pending-logout').addEventListener('click',logout);
 $('login-form').addEventListener('submit',async e=>{
