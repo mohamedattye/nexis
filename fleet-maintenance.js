@@ -107,24 +107,65 @@ function closeDrawer(){$('drawer-overlay').classList.remove('show');$('drawer-ov
 function field(form,k){return form.get(k)?.toString().trim()||''}
 function num(s){if(s==='')return null;let n=Number(s);return Number.isFinite(n)&&n>=0?n:null}
 function mark(action,entity,summary,previous){audit(action,entity,summary);persist();draw();closeDrawer();notify(summary,previous)}
-function notify(summary,before){if(undoTimeout)clearTimeout(undoTimeout);lastUndo=before;const slot=$('toast-slot');slot.innerHTML='<div class="toast"><span>✓ '+esc(summary)+'</span>'+(before?'<button id="undo-action">Annuler (10 s)</button>':'')+'<button id="close-toast" aria-label="Fermer">✕</button></div>';undoTimeout=setTimeout(()=>{lastUndo=null;const b=$('undo-action');if(b)b.remove()},10000)}
+function notify(summary,before){if(undoTimeout)clearTimeout(undoTimeout);lastUndo=before;fileUndoRecent=fileUndoPending;fileUndoPending=null;const slot=$('toast-slot');slot.innerHTML='<div class="toast"><span>✓ '+esc(summary)+'</span>'+(before?'<button id="undo-action">Annuler (10 s)</button>':'')+'<button id="close-toast" aria-label="Fermer">✕</button></div>';undoTimeout=setTimeout(()=>{lastUndo=null;const b=$('undo-action');if(b)b.remove()},10000)}
 function mutate(kind,old,next){let list=kind==='vehicle'?db.vehicles:kind==='maintenance'?db.maintenances:db.documents;let i=list.findIndex(x=>x.id===next.id);if(i>=0)list[i]=next;else list.push(next)}
-$('edit-form').addEventListener('submit',(e)=>{e.preventDefault();if(!mode)return;const form=new FormData(e.currentTarget),before=JSON.stringify(db),k=mode,id=editingId||uuid();let next;
+$('edit-form').addEventListener('submit',async(e)=>{e.preventDefault();if(!mode)return;const form=new FormData(e.currentTarget),before=JSON.stringify(db),k=mode,id=editingId||uuid();let next;
  if(k==='mileage'){let v=vehicle(id),km=num(field(form,'km'));if(!v||km===null){alert('Kilométrage invalide.');return}next={...v,km};mutate('vehicle',v,next);mark('Kilométrage corrigé','vehicle',v.plate+' : '+nf(v.km)+' → '+nf(km)+' km',before);return}
  if(k==='vehicle'){let plate=field(form,'plate').toUpperCase(),km=num(field(form,'km'));if(!plate){alert("L'immatriculation est obligatoire.");return}if(db.vehicles.some(x=>x.plate===plate&&x.id!==id)){alert('Cette immatriculation existe déjà.');return}let yr=num(field(form,'year'));next={id,plate,type:field(form,'type'),brand:field(form,'brand'),model:field(form,'model'),year:yr,vin:field(form,'vin'),km,driver:field(form,'driver'),status:field(form,'status')};}
  if(k==='maintenance'){if(!field(form,'vehicleId')||!field(form,'type')||!field(form,'date')){alert('Véhicule, type et date sont obligatoires.');return}next={id,vehicleId:field(form,'vehicleId'),type:field(form,'type'),date:field(form,'date'),km:num(field(form,'km')),nextKm:num(field(form,'nextKm')),nextDate:field(form,'nextDate'),cost:num(field(form,'cost'))||0,garage:field(form,'garage'),note:field(form,'note')};}
- if(k==='document'){if(!field(form,'kind')){alert('Précisez le type de document.');return}let start=field(form,'start'),end=field(form,'end');if(start&&end&&end<start){alert("La date d'expiration précède la date de début.");return}next={id,vehicleId:field(form,'vehicleId'),kind:field(form,'kind'),start,end,note:field(form,'note')};}
- if(!next)return;mutate(k,null,next);mark(editingId?'Modification':'Création',k,(next.plate||plate(next.vehicleId))+' · '+(next.type||next.kind||'Fiche'),before);
+ if(k==='document'){if(!field(form,'kind')){alert('Précisez le type de document.');return}let start=field(form,'start'),end=field(form,'end');if(start&&end&&end<start){alert("La date d'expiration précède la date de début.");return}next={id,vehicleId:field(form,'vehicleId'),kind:field(form,'kind'),start,end,note:field(form,'note')};const old=db.documents.find(x=>x.id===id);if(old?.fileName){next.fileName=old.fileName;next.fileType=old.fileType;next.fileSize=old.fileSize;}}
+ if(!next)return;
+ if(k==='document'){
+  const chosen=$('f_attachment')?.files?.[0],remove=form.get('removeAttachment')==='yes';
+  if(chosen||remove){
+   try{
+    const previous=await getFile(id);
+    if(chosen){checkFile(chosen);await saveFile(id,{blob:chosen,name:chosen.name,type:chosen.type});next.fileName=chosen.name;next.fileType=chosen.type;next.fileSize=chosen.size;}
+    else{await removeFile(id);delete next.fileName;delete next.fileType;delete next.fileSize;}
+    fileUndoPending={id,previous};
+   }catch(err){alert('Impossible de joindre le document : '+err.message);return}
+  }
+ }
+ mutate(k,null,next);mark(editingId?'Modification':'Création',k,(next.plate||plate(next.vehicleId))+' · '+(next.type||next.kind||'Fiche'),before);
 });
 function deleteRecord(kind,id){let key=kind==='vehicle'?'vehicles':kind==='maintenance'?'maintenances':'documents';let target=db[key].find(x=>x.id===id);if(!target)return;let related=kind==='vehicle'?db.maintenances.filter(x=>x.vehicleId===id).length+db.documents.filter(x=>x.vehicleId===id).length:0;if(!confirm('Supprimer '+(target.plate||plate(target.vehicleId))+' ?'+(related?' Les '+related+' opérations liées seront aussi supprimées.':'')+'\nVous pourrez annuler pendant 10 secondes.'))return;
- const before=JSON.stringify(db);db[key]=db[key].filter(x=>x.id!==id);if(kind==='vehicle'){db.maintenances=db.maintenances.filter(x=>x.vehicleId!==id);db.documents=db.documents.filter(x=>x.vehicleId!==id)}mark('Suppression',kind,(target.plate||plate(target.vehicleId))+' : enregistrement supprimé',before);
+ const before=JSON.stringify(db);db[key]=db[key].filter(x=>x.id!==id);if(kind==='vehicle'){db.maintenances=db.maintenances.filter(x=>x.vehicleId!==id);db.documents=db.documents.filter(x=>x.vehicleId!==id)}const docIds=kind==='document'?[id]:kind==='vehicle'?JSON.parse(before).documents.filter(x=>x.vehicleId===id).map(x=>x.id):[];if(docIds.length)setTimeout(()=>docIds.forEach(docId=>{if(!db.documents.some(x=>x.id===docId))removeFile(docId).catch(console.warn)}),11500);mark('Suppression',kind,(target.plate||plate(target.vehicleId))+' : enregistrement supprimé',before);
 }
-document.addEventListener('click',(e)=>{const n=e.target.closest('[data-new]');if(n){openDrawer(n.dataset.new);return}const b=e.target.closest('[data-edit]');if(b){openDrawer(b.dataset.edit,b.dataset.id);return}const d=e.target.closest('[data-delete]');if(d){deleteRecord(d.dataset.delete,d.dataset.id);return}const k=e.target.closest('[data-mileage]');if(k){openDrawer('mileage',k.dataset.mileage);return}const t=e.target.closest('[data-tab]');if(t){switchTab(t.dataset.tab);return}const t2=e.target.closest('[data-tab-target]');if(t2){switchTab(t2.dataset.tabTarget);return}if(e.target.id==='undo-action'&&lastUndo){try{db=JSON.parse(lastUndo);persist();draw();notify('Dernière modification annulée',null)}catch(x){}lastUndo=null;return}if(e.target.id==='close-toast'){$('toast-slot').innerHTML='';return}});
+document.addEventListener('click',async(e)=>{const file=e.target.closest('[data-open-file]');if(file){await openFile(file.dataset.openFile);return}const n=e.target.closest('[data-new]');if(n){openDrawer(n.dataset.new);return}const b=e.target.closest('[data-edit]');if(b){openDrawer(b.dataset.edit,b.dataset.id);return}const d=e.target.closest('[data-delete]');if(d){deleteRecord(d.dataset.delete,d.dataset.id);return}const k=e.target.closest('[data-mileage]');if(k){openDrawer('mileage',k.dataset.mileage);return}const t=e.target.closest('[data-tab]');if(t){switchTab(t.dataset.tab);return}const t2=e.target.closest('[data-tab-target]');if(t2){switchTab(t2.dataset.tabTarget);return}if(e.target.id==='undo-action'&&lastUndo){try{const f=fileUndoRecent;db=JSON.parse(lastUndo);if(f){if(f.previous)await saveFile(f.id,f.previous);else await removeFile(f.id)}persist();draw();notify('Dernière modification annulée',null)}catch(x){alert('Annulation incomplète : '+x.message)}lastUndo=null;fileUndoRecent=null;return}if(e.target.id==='close-toast'){$('toast-slot').innerHTML='';return}});
 $('close-drawer').onclick=closeDrawer;$('cancel-drawer').onclick=closeDrawer;$('drawer-overlay').addEventListener('click',(e)=>{if(e.target===$('drawer-overlay'))closeDrawer()});document.addEventListener('keydown',(e)=>{if(e.key==='Escape')closeDrawer()});
 $('vehicle-search').oninput=draw;$('maintenance-search').oninput=draw;$('maintenance-filter').onchange=draw;
 function download(name,contents,mime){let a=document.createElement('a');const blob=new Blob([contents],{type:mime});const url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1200)}
-$('export-json').onclick=()=>download('nexis-flotte-sauvegarde-'+iso()+'.json',JSON.stringify(dataForExport(db),null,2),'application/json');
+
+function blobAsBase64(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Lecture du fichier impossible'));reader.readAsDataURL(blob)})}
+function base64AsBlob(s,mime){
+ if(typeof s!=='string'||!/^data:(application\/pdf|image\/jpeg|image\/png|image\/webp);base64,/.test(s))throw Error('Format de sauvegarde invalide');
+ const raw=atob(s.slice(s.indexOf(',')+1));if(raw.length>FILE_LIMIT)throw Error('Une pièce jointe dépasse 10 Mo');
+ const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));const blob=new Blob([bytes],{type:mime});checkFile(blob);return blob
+}
+
+$('export-json').onclick=async()=>{
+ const button=$('export-json');button.disabled=true;
+ try{
+  const backup=dataForExport(db);backup.attachments=[];
+  for(const d of db.documents){
+   if(!d.fileName)continue;
+   const file=await getFile(d.id);
+   if(!file?.blob)throw Error('Fichier manquant : '+d.fileName);
+   backup.attachments.push({id:d.id,name:file.name,type:file.type,data:await blobAsBase64(file.blob)});
+  }
+  download('nexis-flotte-sauvegarde-'+iso()+'.json',JSON.stringify(backup),'application/json');
+  notify('Sauvegarde créée avec les fichiers joints. Conservez-la en lieu sûr.',null);
+ }catch(e){alert('Sauvegarde impossible : '+e.message)}finally{button.disabled=false}
+};
 $('export-csv').onclick=()=>{const rows=[['Immatriculation','Type','Marque','Modèle','Chauffeur','KM','Statut'],...db.vehicles.map(x=>[x.plate,x.type,x.brand,x.model,x.driver,x.km,x.status])];const q=(v)=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';download('nexis-flotte-'+iso()+'.csv','\ufeff'+rows.map(row=>row.map(q).join(';')).join('\r\n'),'text/csv;charset=utf-8')};
-$('import-json').addEventListener('change',async(e)=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>3000000)throw Error('Fichier trop volumineux');const d=JSON.parse(await file.text());const raw=d&&d.data&&d.data.vehicles?d.data:d;if(!Array.isArray(raw.vehicles)||!Array.isArray(raw.maintenances)||!Array.isArray(raw.documents))throw Error('Format inconnu : véhicules / entretiens / documents absents');if(!confirm('Importer les données depuis '+file.name+' ? Cela remplacera le jeu de données local actuel. Exportez-le d’abord si nécessaire.'))return;const before=JSON.stringify(db);db={vehicles:raw.vehicles,maintenances:raw.maintenances,documents:raw.documents,audit:Array.isArray(raw.audit)?raw.audit:[]};if(db.vehicles.some(x=>!x.id)||db.maintenances.some(x=>!x.id)||db.documents.some(x=>!x.id))throw Error('Enregistrements incomplets : identifiant manquant');mark('Import','backup','Import local : '+db.vehicles.length+' véhicules',before)}catch(err){alert('Import impossible : '+err.message)}finally{e.target.value=''}});
+$('import-json').addEventListener('change',async(e)=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>100000000)throw Error('Fichier trop volumineux (100 Mo maximum)');const d=JSON.parse(await file.text());const raw=d&&d.data&&d.data.vehicles?d.data:d;if(!Array.isArray(raw.vehicles)||!Array.isArray(raw.maintenances)||!Array.isArray(raw.documents))throw Error('Format inconnu : véhicules / entretiens / documents absents');if(!confirm('Importer les données depuis '+file.name+' ? Cela remplacera le jeu de données local actuel. Exportez-le d’abord si nécessaire.'))return;const before=JSON.stringify(db);db={vehicles:raw.vehicles,maintenances:raw.maintenances,documents:raw.documents,audit:Array.isArray(raw.audit)?raw.audit:[]};
+ if(Array.isArray(raw.attachments)){
+  for(const a of raw.attachments){
+   if(!db.documents.some(doc=>doc.id===a.id))continue;
+   const blob=base64AsBlob(a.data,a.type);
+   await saveFile(a.id,{blob,name:a.name,type:a.type});
+  }
+ }else if(db.documents.some(d=>d.fileName)){alert('Attention : ce JSON ne contient pas les fichiers PDF/photos. Vous devrez les joindre à nouveau.')}
+if(db.vehicles.some(x=>!x.id)||db.maintenances.some(x=>!x.id)||db.documents.some(x=>!x.id))throw Error('Enregistrements incomplets : identifiant manquant');mark('Import','backup','Import local : '+db.vehicles.length+' véhicules',before)}catch(err){alert('Import impossible : '+err.message)}finally{e.target.value=''}});
 draw();
 })();
