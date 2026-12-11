@@ -196,14 +196,81 @@ $('export-json').onclick=async()=>{
  }catch(e){alert('Sauvegarde impossible : '+e.message)}finally{button.disabled=false}
 };
 $('export-csv').onclick=()=>{const rows=[['Immatriculation','Type','Marque','Modèle','Chauffeur','KM','Statut'],...db.vehicles.map(x=>[x.plate,x.type,x.brand,x.model,x.driver,x.km,x.status])];const q=(v)=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';download('nexis-flotte-'+iso()+'.csv','\ufeff'+rows.map(row=>row.map(q).join(';')).join('\r\n'),'text/csv;charset=utf-8')};
-$('import-json').addEventListener('change',async(e)=>{const file=e.target.files?.[0];if(!file)return;try{if(file.size>100000000)throw Error('Fichier trop volumineux (100 Mo maximum)');const d=JSON.parse(await file.text());const raw=d&&d.data&&d.data.vehicles?d.data:d;if(!Array.isArray(raw.vehicles)||!Array.isArray(raw.maintenances)||!Array.isArray(raw.documents))throw Error('Format inconnu : véhicules / entretiens / documents absents');if(!confirm('Importer les données depuis '+file.name+' ? Cela remplacera le jeu de données local actuel. Exportez-le d’abord si nécessaire.'))return;const before=JSON.stringify(db);db={vehicles:raw.vehicles,maintenances:raw.maintenances,documents:raw.documents,audit:Array.isArray(raw.audit)?raw.audit:[]};
- if(Array.isArray(raw.attachments)){
-  for(const a of raw.attachments){
-   if(!db.documents.some(doc=>doc.id===a.id))continue;
-   const blob=base64AsBlob(a.data,a.type);
-   await saveFile(a.id,{blob,name:a.name,type:a.type});
+$('import-json').addEventListener('change',async(e)=>{
+ const file=e.target.files?.[0];if(!file)return;
+ try{
+  if(file.size>50000000)throw Error('Le fichier JSON dépasse 50 Mo.');
+  const d=JSON.parse(await file.text());
+  const raw=d?.data?.vehicles?d.data:d;
+  if(!Array.isArray(raw.vehicles)||!Array.isArray(raw.maintenances)||!Array.isArray(raw.documents))
+    throw Error('Fichier invalide : les listes de véhicules, entretiens et documents sont absentes.');
+  if(raw.vehicles.length>1000||raw.maintenances.length>10000||raw.documents.length>10000)
+    throw Error('Import trop volumineux.');
+  const importedIds=new Set();
+  for(const row of [...raw.vehicles,...raw.maintenances,...raw.documents]){
+    if(!row||typeof row.id!=='string'||!row.id.trim())throw Error('Une fiche du fichier est sans identifiant.');
+    if(importedIds.has(row.id))throw Error('Le fichier contient des identifiants répétés.');
+    importedIds.add(row.id);
   }
- }else if(db.documents.some(d=>d.fileName)){alert('Attention : ce JSON ne contient pas les fichiers PDF/photos. Vous devrez les joindre à nouveau.')}
-if(db.vehicles.some(x=>!x.id)||db.maintenances.some(x=>!x.id)||db.documents.some(x=>!x.id))throw Error('Enregistrements incomplets : identifiant manquant');mark('Import','backup','Import local : '+db.vehicles.length+' véhicules',before)}catch(err){alert('Import impossible : '+err.message)}finally{e.target.value=''}});
+  const hasDemo=db.vehicles.some(v=>String(v.plate).startsWith('DEMO-'));
+  const info='Fichier : '+file.name+
+    '\n\nVéhicules : '+raw.vehicles.length+' · Entretiens : '+raw.maintenances.length+' · Documents : '+raw.documents.length+
+    '\n\nLes fiches déjà enregistrées dans ce navigateur seront conservées. Les doublons seront ignorés. Les données réelles ne seront pas envoyées sur Internet.'+
+    (hasDemo?'\n\nAttention : les véhicules de démonstration existent encore. Vous pourrez choisir de les retirer après l’import.':'');
+  if(!confirm(info+'\n\nConfirmer l’ajout des données ?'))return;
+  const previous=JSON.stringify(db),newDb=JSON.parse(previous),idMap=new Map();
+  let addedVehicles=0,addedMaintenance=0,addedDocuments=0,skipped=0;
+  const byPlate=new Map(newDb.vehicles.map(v=>[String(v.plate||'').trim().toUpperCase(),v]));
+  for(const row of raw.vehicles){
+    const name=String(row.plate||'').trim().toUpperCase();
+    if(!name)continue;
+    const existing=byPlate.get(name);
+    if(existing){idMap.set(row.id,existing.id);skipped++;continue}
+    const newRow={...row};
+    newDb.vehicles.push(newRow);byPlate.set(name,newRow);idMap.set(row.id,newRow.id);addedVehicles++;
+  }
+  const vehiclePlate=id=>String(newDb.vehicles.find(v=>v.id===id)?.plate||id||'').toUpperCase();
+  const maintKeys=new Set(newDb.maintenances.map(m=>[vehiclePlate(m.vehicleId),String(m.type||'').toUpperCase(),m.date||'',m.km??''].join('|')));
+  const maintIds=new Set(newDb.maintenances.map(m=>m.id));
+  for(const row of raw.maintenances){
+    const mapped=idMap.get(row.vehicleId);
+    if(!mapped)continue;
+    const k=[vehiclePlate(mapped),String(row.type||'').toUpperCase(),row.date||'',row.km??''].join('|');
+    if(maintIds.has(row.id)||maintKeys.has(k)){skipped++;continue}
+    newDb.maintenances.push({...row,vehicleId:mapped});
+    maintKeys.add(k);maintIds.add(row.id);addedMaintenance++;
+  }
+  const docKeys=new Set(newDb.documents.map(x=>[vehiclePlate(x.vehicleId),String(x.kind||'').toUpperCase(),x.start||'',x.end||''].join('|')));
+  const docIds=new Set(newDb.documents.map(x=>x.id));
+  for(const row of raw.documents){
+    const mapped=row.vehicleId?idMap.get(row.vehicleId):'';
+    if(row.vehicleId&&!mapped)continue;
+    const k=[vehiclePlate(mapped),String(row.kind||'').toUpperCase(),row.start||'',row.end||''].join('|');
+    if(docIds.has(row.id)||docKeys.has(k)){skipped++;continue}
+    newDb.documents.push({...row,vehicleId:mapped});
+    docKeys.add(k);docIds.add(row.id);addedDocuments++;
+  }
+  if(hasDemo&&confirm('Les données NEXIS sont prêtes.\n\nSouhaites-tu retirer les véhicules DEMO-001 / DEMO-002 / DEMO-003 et leurs opérations de démonstration ?\n\nClique sur Annuler pour les conserver.')){
+    const demoIds=new Set(newDb.vehicles.filter(v=>/^DEMO-\d+$/i.test(String(v.plate||''))).map(v=>v.id));
+    newDb.vehicles=newDb.vehicles.filter(v=>!demoIds.has(v.id));
+    newDb.maintenances=newDb.maintenances.filter(x=>!demoIds.has(x.vehicleId));
+    newDb.documents=newDb.documents.filter(x=>!demoIds.has(x.vehicleId));
+  }
+  const backupKey='nexis_fleet_preimport_'+new Date().toISOString().replace(/[:.]/g,'-');
+  try{localStorage.setItem(backupKey,previous)}catch(e){throw Error('Impossible de sauvegarder les données existantes avant l’import.')}
+  try{localStorage.setItem(KEY,JSON.stringify(newDb))}catch(e){throw Error('Stockage local insuffisant pour importer les données.')}
+  db=newDb;
+  if(Array.isArray(raw.attachments)){
+    for(const a of raw.attachments){
+      if(!newDb.documents.some(doc=>doc.id===a.id))continue;
+      const blob=base64AsBlob(a.data,a.type);
+      await saveFile(a.id,{blob,name:a.name,type:a.type});
+    }
+  }
+  audit('Import Excel','backup',file.name+' : '+addedVehicles+' véhicules, '+addedMaintenance+' entretiens, '+addedDocuments+' documents. Doublons ignorés : '+skipped);
+  persist();draw();
+  alert('Données importées avec succès.\n\n'+addedVehicles+' véhicules ajoutés\n'+addedMaintenance+' interventions ajoutées\n'+addedDocuments+' documents ajoutés\n'+skipped+' doublons conservés sans modification.\n\nConsulte les alertes et confirme les kilométrages incohérents.');
+ }catch(err){alert('Import interrompu : '+err.message)}finally{e.target.value=''}
+});
 draw();
 })();
