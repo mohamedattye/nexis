@@ -39,12 +39,13 @@
         <a href="stock.html" style="display:inline-flex;align-items:center;gap:8px;text-decoration:none;background:#fff1e6;border:1px solid #ffd7b3;color:#a64a00;border-radius:12px;padding:11px 18px;font-weight:800;font-size:14px;margin-left:8px;">📦 Stock atelier</a>
       </nav>
 
+      <div id="nexis-data-health" role="status" aria-live="polite" style="max-width:1120px;margin:8px auto 12px;padding:12px 16px;background:#eef4ff;border:1px solid #c9d8ef;border-radius:12px;font-size:13px;color:#264368;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span id="nexis-data-health-text">⏳ Chargement des courses et des dépenses depuis Supabase…</span><button type="button" id="nexis-data-retry" style="background:#fff;border:1px solid #9db4d7;border-radius:8px;padding:7px 11px;font-weight:700;color:#1d4d88;cursor:pointer">↻ Réessayer</button></div>
       <section class="kpi-strip">
         <article class="kpi-box">
           <div class="kpi-box__icon">💰</div>
           <div>
             <p>Chiffre d’affaires</p>
-            <h3 id="kpi-revenue">0 FCFA</h3>
+            <h3 id="kpi-revenue">—</h3>
           </div>
         </article>
 
@@ -52,7 +53,7 @@
           <div class="kpi-box__icon">🧾</div>
           <div>
             <p>Dépenses variables</p>
-            <h3 id="kpi-expenses">0 FCFA</h3>
+            <h3 id="kpi-expenses">—</h3>
           </div>
         </article>
 
@@ -60,7 +61,7 @@
           <div class="kpi-box__icon">🏢</div>
           <div>
             <p>Charges fixes</p>
-            <h3 id="kpi-fixed">0 FCFA</h3>
+            <h3 id="kpi-fixed">—</h3>
           </div>
         </article>
 
@@ -68,7 +69,7 @@
           <div class="kpi-box__icon">📈</div>
           <div>
             <p>Résultat net</p>
-            <h3 id="kpi-profit">0 FCFA</h3>
+            <h3 id="kpi-profit">—</h3>
           </div>
         </article>
       </section>
