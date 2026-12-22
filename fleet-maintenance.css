@@ -43,3 +43,54 @@
 .doc-group-inner .table th{background:#f0f4f9}
 .doc-group-inner .empty{margin:9px;padding:17px 12px}
 @media(max-width:700px){.doc-group>summary{padding:12px;gap:8px;flex-wrap:wrap}.doc-group-metrics{margin-left:48px;justify-content:flex-start}.doc-group-label{min-width:calc(100% - 100px)}.doc-group-actions{align-items:start}.doc-filter-label .select{width:100%;max-width:none}.doc-filter-row{align-items:stretch}.doc-global-count{margin:0;width:100%}.doc-group-inner{padding:8px}.doc-workspace{padding:12px}}
+
+/* Priorités de l’atelier */
+@media(min-width:1000px){.stats{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.middle,.bottom{grid-template-columns:minmax(0,1fr)}
+.choices{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.choices button,.meter{font:inherit;font-size:12px;font-weight:650;color:#244163;border:0;border-radius:8px;background:#eff4fa;padding:8px 10px}
+.choices b{margin-left:4px;font-variant-numeric:tabular-nums}
+.choices button[aria-pressed=true]{color:white;background:#142e55}
+.choices button:hover,.meter:hover{box-shadow:inset 0 0 0 1px #4276ad}
+#priority-tabs [data-choice="0"]:not([aria-pressed=true]),.urgent-check{background:#ffeded;color:#ac2631}
+#priority-tabs [data-choice="1"]:not([aria-pressed=true]){background:#fff3df;color:#924b06}
+.urgent-check{display:flex;align-items:center;padding:10px;margin-bottom:14px;border-radius:10px;font-size:13px;gap:8px}
+.meter{color:#174c90;background:#f3f7fd;padding:6px}
+.table .family th{background:#e4edfa;color:#142e55;font-size:13px}
+.family em{font-style:normal;color:#ab252e;margin-left:14px}
+.job{display:grid;grid-template-columns:1.12fr 1fr 1.65fr auto;align-items:center;gap:10px;border:1px solid #e4ebf4;border-left:4px solid #cedbee;border-radius:11px;padding:10px 12px;font-size:12px;font-variant-numeric:tabular-nums}
+.job strong,.job small{display:block;overflow-wrap:anywhere}
+.job strong{font-size:13px;margin-top:4px;color:#102e53}
+.job small{color:#586f88;font-size:11px;margin-bottom:3px}
+.job b,#maintenance-body b{color:#295880;font-size:11px;display:inline-block;margin-left:4px}
+.rank0 b,#maintenance-body .rank0 b{color:#b32030}
+.rank1 b,#maintenance-body .rank1 b{color:#965308}
+.job.rank0{border-left-color:#cf3441;background:#fffafa}
+.job.rank1{border-left-color:#ed941b;background:#fffdf7}
+#maintenance-overview{max-height:430px}
+@media(max-width:1300px){.job{grid-template-columns:1fr 1fr}.job .table-buttons{justify-self:end}}
+@media(max-width:760px){
+ #panel-maintenance{order:-1}
+ #maintenance-overview{max-height:62vh}
+ .job{padding:10px;grid-template-columns:1fr auto}
+ .job>div:nth-child(3){grid-column:1/-1;border-top:1px solid #e5ebf2;padding-top:6px}
+ .job>div:nth-child(2){grid-area:1/2}
+ .job .table-buttons{grid-area:2/2}
+ .job>div:nth-child(3){grid-column:1;grid-row:2}
+ .job b{display:block;margin:0}
+ .choices button{padding:8px;font-size:11px}
+ #panel-vehicles table,#panel-maint-list table,#vehicle-body,#maintenance-body{display:block;width:100%;min-width:0}
+ #panel-vehicles thead,#panel-maint-list thead{display:none}
+ #vehicle-body tr,#maintenance-body tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:8px;border-bottom:1px solid #dce5f1}
+ #vehicle-body .family{display:block;padding:0}
+ #vehicle-body .family th{display:block}
+ #vehicle-body td,#maintenance-body td{border:0;white-space:normal;overflow-wrap:anywhere;padding:5px}
+ #vehicle-body td:nth-child(2),#vehicle-body td:nth-child(5),#maintenance-body td:nth-child(4){grid-column:1/-1}
+ #vehicle-body td:nth-child(4){grid-area:1/2}
+ #vehicle-body td:nth-child(3):before{content:"Chauffeur · ";color:#60758a}
+ #maintenance-body td:nth-child(3):before{content:"Compteur · "}
+ #maintenance-body td:nth-child(4):before{content:"Échéance · "}
+ #maintenance-body td:nth-child(5):before{content:"Intervention · "}
+ #maintenance-body td:last-child{grid-column:1/-1}
+ .job .icon-btn,.table-buttons .icon-btn{width:35px;height:35px}
+}
