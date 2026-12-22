@@ -1,145 +1,150 @@
-/* NEXIS — synchronized operations preview. No production database touched. */
+/* NEXIS — sauvegarde partagée. Aperçu isolé uniquement, sans utilisateurs individuels.
+   Code d'accès fourni une fois sur chaque poste. Aucune clé privilégiée dans le navigateur. */
 (function(){
 'use strict';
-const API='https://xwlcjfzychdygveqgbns.supabase.co';
-const KEY='sb_publishable_Iq6-OAh3wdR_YYvtNZ40-w_fD6m65xL';
-const module=document.currentScript?.getAttribute('data-module')||(location.pathname.includes('stock')?'stock':'fleet');
-const localKey=module==='fleet'?'nexis_fleet_safe_preview_v1':'nexis_atelier_stock_v1';
-const tokenKey='nexis_cloud_session_v1';
-const armKey='nexis_cloud_active_'+module;
-let session=null,onlineRevision=null,armed=false,working=false,queue=null,broken=false,panel,form,status,actions;
-const h=()=>({'apikey':KEY,'Content-Type':'application/json'});
-const safe=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const backupFile=(value)=>{let data=new Blob([value],{type:'application/json'});let url=URL.createObjectURL(data),a=document.createElement('a');a.href=url;a.download='NEXIS-avant-synchronisation-'+module+'-'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)};
-const setStatus=(message,type='info')=>{if(status){status.textContent=message;status.dataset.status=type}};
-function readLocal(){let x=localStorage.getItem(localKey);return x?JSON.parse(x):null}
-function cloudPayload(){const data=readLocal();if(!data)throw Error('Aucune donnée locale à enregistrer.');return module==='stock'?{version:1,stock:data,exportedAt:new Date().toISOString()}:{version:1,...data,exportedAt:new Date().toISOString()}}
-function extracted(remote){const d=module==='stock'?(remote.stock||remote):remote;if(module==='stock'&&(!Array.isArray(d.items)||!Array.isArray(d.moves)))throw Error('Données de stock non reconnues.');if(module==='fleet'&&(!Array.isArray(d.vehicles)||!Array.isArray(d.maintenances)||!Array.isArray(d.documents)))throw Error('Données de flotte non reconnues.');return d}
-function remember(){try{sessionStorage.setItem(tokenKey,JSON.stringify(session))}catch(e){}}
-async function req(path,opts={},authed=true,mayRetry=true){
- if(authed)await refreshIfNeeded();
- const headers={...h(),...(authed?{'Authorization':'Bearer '+session.access_token}:{}),...(opts.headers||{})};
- const response=await fetch(API+path,{...opts,headers,cache:'no-store'});
- let value;const content=await response.text();try{value=content?JSON.parse(content):null}catch(e){value=content}
- if(!response.ok)throw Error((value&&typeof value==='object'&&(value.msg||value.message||value.error_description||value.error))||'Erreur réseau '+response.status);
- return value;
+const MODULE=document.currentScript?.dataset.module||(location.pathname.includes('stock')?'stock':'fleet');
+const LOCAL_KEY=MODULE==='stock'?'nexis_atelier_stock_v1':'nexis_fleet_safe_preview_v1';
+const SECRET_KEY='nexis_shared_access_code_v1';
+const ENDPOINT='https://xwlcjfzychdygveqgbns.supabase.co/functions/v1/nexis-shared-sync?module='+MODULE;
+let passcode=sessionStorage.getItem(SECRET_KEY)||'', revision=0, armed=false;
+let isSaving=false, isLoading=false, dirty=false, changedAgain=false, saveTimer=null, pollTimer=null;
+let panel,status,connectInput,connectButton,downloadButton,disconnectButton,refreshButton;
+function local(){return localStorage.getItem(LOCAL_KEY)}
+function validate(raw){
+ if(!raw||typeof raw!=='object')throw Error('Fichier non reconnu');
+ if(MODULE==='fleet'&&(!Array.isArray(raw.vehicles)||!Array.isArray(raw.maintenances)||!Array.isArray(raw.documents)))throw Error('Données flotte invalides');
+ if(MODULE==='stock'&&(!Array.isArray(raw.items)||!Array.isArray(raw.moves)))throw Error('Données stock invalides');
+ return raw;
 }
-async function refreshIfNeeded(){
- if(!session?.access_token)throw Error('Connectez-vous à Supabase.');
- if(Date.now()<(Number(session.expires_at||0)*1000-90000))return;
- if(!session.refresh_token)throw Error('Session expirée : reconnectez-vous.');
- const s=await fetch(API+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:h(),body:JSON.stringify({refresh_token:session.refresh_token})});
- const j=await s.json();if(!s.ok)throw Error('Session expirée : reconnectez-vous.');
- session={...j,expires_at:Math.floor(Date.now()/1000)+j.expires_in};remember();
+function payload(){
+ const str=local();
+ if(!str)throw Error('Aucune donnée enregistrée dans le navigateur.');
+ const data=validate(JSON.parse(str));
+ return MODULE==='stock'?{version:1,stock:data,exportedAt:new Date().toISOString()}:{...data,version:1,exportedAt:new Date().toISOString()};
 }
-async function remote(){
- const rows=await req('/rest/v1/nexis_ops_current?module=eq.'+module+'&select=module,revision,payload,updated_at');
- if(!Array.isArray(rows)||rows.length!==1)throw Error('Sauvegarde inaccessible. Votre compte doit être autorisé pour NEXIS.');
- return rows[0];
+function unpack(blob){
+ const candidate=MODULE==='stock'?(blob&&blob.stock):blob;
+ return validate(candidate);
 }
-function updateActions(){
- if(!actions)return;
- actions.hidden=!session;
- form.hidden=!!session;
- const active=actions.querySelector('[data-cloud-arm]');if(active)active.hidden=!armed;
- const load=actions.querySelector('[data-cloud-load]');if(load)load.hidden=armed;
- const pub=actions.querySelector('[data-cloud-publish]');if(pub)pub.hidden=armed;
+function badge(message,kind){
+ if(status){status.textContent=message;status.dataset.kind=kind||'neutral'}
+ if(panel){panel.dataset.state=kind||'neutral'}
 }
-async function login(e){
- e.preventDefault();
- const email=panel.querySelector('[name="email"]').value.trim(),password=panel.querySelector('[name="password"]').value;
- if(!email||!password)return;
- setStatus('Connexion sécurisée en cours…');
+function exportCurrent(){
+ const content=local();if(!content)return;
+ const blob=new Blob([content],{type:'application/json;charset=utf-8'}),u=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=u;a.download='nexis-'+MODULE+'-copie-locale-'+new Date().toISOString().slice(0,10)+'.json';
+ document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);
+}
+async function request(method,value){
+ if(!passcode)throw Error('Code d’accès nécessaire.');
+ let r;
+ try{r=await fetch(ENDPOINT,{method,cache:'no-store',headers:{Authorization:'Bearer '+passcode,'Content-Type':'application/json'},...(value?{body:JSON.stringify(value)}:{})})}
+ catch(e){throw Error('Connexion au serveur impossible.')}
+ let json=null;try{json=await r.json()}catch{}
+ if(!r.ok)throw Error(json?.error||('Erreur réseau '+r.status));
+ return json;
+}
+function idleRefresh(){
+ if(!armed||isSaving||isLoading||dirty||document.visibilityState==='hidden')return;
+ void checkRemote(false);
+}
+async function checkRemote(manual){
+ if(!armed||isSaving||isLoading||dirty)return;
+ isLoading=true;
  try{
- const r=await req('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})},false);
- session={...r,expires_at:Math.floor(Date.now()/1000)+r.expires_in};
- remember();
- await remote();onlineRevision=null;armed=false;broken=false;sessionStorage.removeItem(armKey);
- setStatus('Connecté. Choisissez « Charger Supabase » pour repartir des données centralisées, ou « Envoyer ce navigateur » pour publier une copie locale.','success');
- updateActions();
- }catch(err){session=null;sessionStorage.removeItem(tokenKey);setStatus('Connexion impossible : '+err.message,'error');updateActions()}
- finally{panel.querySelector('[name="password"]').value=''}
+ const remote=await request('GET');
+ if(remote.revision!==revision){
+  const localSnapshot=local();
+  const newData=JSON.stringify(unpack(remote.payload));
+  if(localSnapshot===newData){
+   revision=remote.revision;badge('En ligne · données à jour','success');return;
+  }
+  if(!manual&&document.visibilityState==='hidden')return;
+  if(!confirm('Des changements ont été enregistrés sur l’autre ordinateur. Télécharger une copie locale puis actualiser depuis Supabase ?')){badge('Données plus récentes en ligne. Actualisez avant de saisir.','warning');armed=false;return}
+  if(localSnapshot)exportCurrent();
+  localStorage.setItem(LOCAL_KEY,newData);
+  revision=remote.revision;badge('Données reçues · actualisation','success');
+  location.reload();
+ } else if(manual)badge('En ligne · données à jour','success');
+ }catch(e){badge('Vérification impossible : '+e.message,'warning')}
+ finally{isLoading=false}
 }
-async function loadFromServer(){
+function scheduleSave(){if(!armed)return;dirty=true;changedAgain=true;badge('Modification locale · enregistrement…','warning');clearTimeout(saveTimer);saveTimer=setTimeout(()=>void save(),1100)}
+async function save(){
+ if(!armed||isSaving||!dirty)return;
+ isSaving=true;changedAgain=false;
  try{
- const data=await remote(),next=extracted(data.payload),old=localStorage.getItem(localKey);
- const what=module==='fleet'?next.vehicles.length+' véhicules et '+next.documents.length+' documents':next.items.length+' références de stock';
- if(!confirm('Charger '+what+' depuis Supabase ? La version locale actuelle sera téléchargée avant remplacement. Les pièces jointes déjà présentes dans ce navigateur ne sont pas incluses dans cette synchronisation.'))return;
- if(old)backupFile(old);
- localStorage.setItem(localKey,JSON.stringify(next));
- onlineRevision=data.revision;armed=true;broken=false;
- sessionStorage.setItem(armKey,String(onlineRevision));
- setStatus('Données chargées et synchronisation activée. Actualisation de la page…','success');
- location.reload();
- }catch(err){setStatus('Chargement interrompu : '+err.message,'error')}
-}
-async function publishLocal(){
- try{
- const local=cloudPayload();extracted(local);
- const server=await remote();
- const validServer=extracted(server.payload);
- const confirmation='ATTENTION — Remplacer la copie Supabase '+module.toUpperCase()+' (révision '+server.revision+') par les données de CE navigateur ?\n\n'+
- 'Cette action remplacera la sauvegarde centrale. Utilisez plutôt « Charger Supabase » si vous ne savez pas laquelle est la plus récente.\n\n'+
- (module==='fleet'?'Local : '+local.vehicles.length+' véhicules. Supabase : '+validServer.vehicles.length+' véhicules.':'Local : '+local.stock.items.length+' références. Supabase : '+validServer.items.length+' références.')+
- '\n\nUne sauvegarde locale sera téléchargée avant envoi.';
- if(!confirm(confirmation))return;
- backupFile(JSON.stringify(local));
- setStatus('Envoi de la copie locale…');
- const rows=await req('/rest/v1/nexis_ops_current?module=eq.'+module+'&revision=eq.'+server.revision,{method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({payload:local,revision:server.revision+1,updated_at:new Date().toISOString()})});
- if(!Array.isArray(rows)||rows.length!==1)throw Error('Les données en ligne ont changé entretemps. Rechargez depuis Supabase.');
- onlineRevision=server.revision+1;armed=true;broken=false;sessionStorage.setItem(armKey,String(onlineRevision));
- setStatus('Données publiées sur Supabase. Sauvegarde automatique activée.','success');updateActions();
- }catch(err){setStatus('Envoi refusé : '+err.message,'error')}
-}
-async function flush(){
- if(working||!armed||broken)return;working=true;
- try{
- while(queue!==null&&!broken){
-  const copy=queue;queue=null;setStatus('Enregistrement sur Supabase…');
-  const rows=await req('/rest/v1/nexis_ops_current?module=eq.'+module+'&revision=eq.'+onlineRevision,
-   {method:'PATCH',headers:{Prefer:'return=representation'},body:JSON.stringify({payload:copy,revision:onlineRevision+1,updated_at:new Date().toISOString()})});
-  if(!Array.isArray(rows)||rows.length!==1){broken=true;sessionStorage.removeItem(armKey);setStatus('Conflit : cette sauvegarde a été modifiée ailleurs. Vos modifications sont conservées sur cet ordinateur. Faites une exportation JSON avant de charger la version en ligne.','error');break}
-  onlineRevision++;sessionStorage.setItem(armKey,String(onlineRevision));setStatus('Enregistré en ligne · '+new Date().toLocaleTimeString('fr-FR'),'success');
+  const update=payload();
+  const saved=await request('PUT',{revision,payload:update});
+  revision=saved.revision;
+  dirty=changedAgain;
+  badge(dirty?'Nouvelle modification · enregistrement en cours':'Enregistré en ligne ✓','success');
+ }catch(e){
+  armed=false;
+  badge('Non synchronisé : '+e.message+' — vos modifications restent sur cet ordinateur. Exportez le JSON avant toute autre opération.','error');
  }
- }catch(err){broken=true;sessionStorage.removeItem(armKey);setStatus('Sauvegarde en ligne non confirmée : '+err.message+'. Les données locales restent présentes. Réessayez après vérification.','error')}
- finally{working=false}
+ finally{isSaving=false;if(armed&&dirty){clearTimeout(saveTimer);saveTimer=setTimeout(()=>void save(),800)}}
 }
-window.NexisCloud={changed(which){
- if(which!==module)return;
- if(!armed||broken){if(broken)setStatus('Modification locale conservée, mais synchronisation interrompue.','error');return}
- try{queue=cloudPayload();void flush()}catch(err){setStatus(err.message,'error')}
-}};
-function mount(){
- const target=document.querySelector('.subnav .toolbar, .stock-tools .toolbar, .stock-tools')||document.querySelector('main');
+async function connect(){
+ const entered=(connectInput?.value||'').trim();
+ if(entered)passcode=entered;
+ if(!passcode){badge('Saisissez le code d’accès partagé.','warning');return}
+ connectButton.disabled=true;badge('Vérification de Supabase…','warning');
+ try{
+ const remote=await request('GET');
+ const newData=JSON.stringify(unpack(remote.payload));
+ const old=local();
+ if(old!==newData){
+  if(!confirm('Charger les données partagées '+(MODULE==='fleet'?'de la flotte':'du stock atelier')+' depuis Supabase ?\n\nUne copie de la version locale sera téléchargée avant remplacement. Ce chargement NE sauvegarde PAS les éventuelles modifications locales non envoyées.')){badge('Connexion suspendue. Aucune donnée n’a été remplacée.','neutral');return}
+  if(old)exportCurrent();
+  localStorage.setItem(LOCAL_KEY,newData);
+  sessionStorage.setItem(SECRET_KEY,passcode);
+  sessionStorage.setItem('nexis_shared_revision_'+MODULE,String(remote.revision));
+  location.reload();return;
+ }
+ revision=remote.revision;armed=true;dirty=false;
+ sessionStorage.setItem(SECRET_KEY,passcode);
+ panel.querySelector('[data-cloud-controls]').hidden=false;
+ panel.querySelector('[data-cloud-connect]').hidden=true;
+ badge('Enregistré en ligne ✓ · synchronisation active','success');
+ }catch(e){badge('Impossible de se connecter : '+e.message,'error');passcode=''}
+ finally{connectButton.disabled=false}
+}
+function disconnect(){
+ if(dirty||isSaving){badge('Sauvegarde non terminée. Attendez la confirmation ou exportez votre JSON.','error');return}
+ armed=false;passcode='';revision=0;clearTimeout(saveTimer);sessionStorage.removeItem(SECRET_KEY);
+ sessionStorage.removeItem('nexis_shared_revision_'+MODULE);
+ panel.querySelector('[data-cloud-controls]').hidden=true;
+ panel.querySelector('[data-cloud-connect]').hidden=false;
+ if(connectInput)connectInput.value='';
+ badge('Mode local · aucune sauvegarde automatique','neutral');
+}
+function ui(){
+ const target=document.querySelector('.subnav')||document.querySelector('.stock-tools')||document.querySelector('main');
  if(!target)return;
- panel=document.createElement('details');panel.id='nexis-cloud-panel';
- panel.style.cssText='display:block;position:relative;z-index:100;background:#fff;border:1px solid #dce5ef;border-radius:12px;padding:9px 12px;margin:9px 0;max-width:450px;font-family:inherit';
- panel.innerHTML='<summary style="cursor:pointer;color:#1a436c;font-weight:800;font-size:12px">☁ Supabase · Sauvegarde sécurisée</summary>'+
- '<p id="nexis-cloud-status" role="status" style="font-size:12px;line-height:1.5;color:#53647c;margin:9px 0">Connexion inactive. Les données restent enregistrées localement.</p>'+
- '<form id="nexis-cloud-login" style="display:grid;gap:6px"><input name="email" type="email" required autocomplete="username" placeholder="Adresse e-mail autorisée" style="padding:9px;border:1px solid #d8e1ec;border-radius:8px"><input name="password" type="password" required autocomplete="current-password" placeholder="Mot de passe" style="padding:9px;border:1px solid #d8e1ec;border-radius:8px"><button type="submit" style="background:#1c4d8c;color:white;border:0;border-radius:8px;padding:10px;cursor:pointer">Se connecter</button></form>'+
- '<div id="nexis-cloud-actions" hidden style="display:grid;gap:7px"><button data-cloud-load type="button">↓ Charger les données Supabase</button><button data-cloud-publish type="button">↑ Envoyer ce navigateur vers Supabase</button><button data-cloud-arm type="button">↻ Vérifier la synchronisation</button><button data-cloud-logout type="button">Se déconnecter</button></div>'+
- '<p style="font-size:10px;color:#8895a5;margin-bottom:1px">Projet de test isolé. Aucun accès aux courses de production. Les pièces jointes restent dans le navigateur.</p>';
- (target.parentElement||target).insertBefore(panel,target.nextSibling);
- form=panel.querySelector('form');status=panel.querySelector('#nexis-cloud-status');actions=panel.querySelector('#nexis-cloud-actions');
- for(const b of actions.querySelectorAll('button'))b.style.cssText='background:#f5f8fd;color:#24496e;padding:9px;border-radius:8px;border:1px solid #e2e9f2;cursor:pointer;font-weight:750;font-size:11px';
- form.addEventListener('submit',login);
- actions.querySelector('[data-cloud-load]').onclick=loadFromServer;
- actions.querySelector('[data-cloud-publish]').onclick=publishLocal;
- actions.querySelector('[data-cloud-arm]').onclick=async()=>{try{let current=await remote();if(current.revision!==onlineRevision){armed=false;broken=true;sessionStorage.removeItem(armKey);setStatus('Une autre modification est disponible. Téléchargez votre JSON local avant de charger la nouvelle version.','error')}else setStatus('Connecté · données à jour','success')}catch(e){setStatus(e.message,'error')}};
- actions.querySelector('[data-cloud-logout]').onclick=()=>{session=null;armed=false;broken=false;queue=null;sessionStorage.removeItem(tokenKey);sessionStorage.removeItem(armKey);setStatus('Déconnecté : utilisation locale uniquement.');updateActions()};
- updateActions();
+ panel=document.createElement('section');
+ panel.className='nexis-cloud-bar';
+ panel.style.cssText='font-family:inherit;position:relative;z-index:20;margin:10px 0 14px;border:1px solid #dae4f1;border-radius:12px;background:#fff;padding:12px 14px;box-shadow:0 2px 8px #19345208';
+ panel.innerHTML='<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><strong style="color:#1a3d66;font-size:13px">☁ Sauvegarde partagée</strong><span id="nexis-cloud-status" role="status" style="font-size:12px;color:#5d6c80">Non connecté</span><div data-cloud-connect style="margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><input type="password" autocomplete="off" placeholder="Code d’accès partagé" aria-label="Code partagé" style="width:178px;padding:8px;border:1px solid #d5dfea;border-radius:8px;font-size:12px"><button type="button" data-connect style="cursor:pointer;border:0;border-radius:8px;background:#2359a1;color:white;padding:9px 12px;font-size:12px;font-weight:750">Connecter</button></div><div data-cloud-controls hidden style="margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><button data-refresh type="button">Actualiser</button><button data-backup type="button">Exporter JSON</button><button data-disconnect type="button">Déconnecter</button></div></div><p style="margin:8px 0 0;color:#8592a3;font-size:10px">Base Supabase de test · sauvegarde après chaque modification · accès par code partagé · pièces jointes non synchronisées.</p>';
+ target.insertAdjacentElement('afterend',panel);
+ status=panel.querySelector('#nexis-cloud-status');
+ connectInput=panel.querySelector('input');connectButton=panel.querySelector('[data-connect]');
+ refreshButton=panel.querySelector('[data-refresh]');
+ downloadButton=panel.querySelector('[data-backup]');
+ disconnectButton=panel.querySelector('[data-disconnect]');
+ for(const btn of [refreshButton,downloadButton,disconnectButton])btn.style.cssText='background:#f2f6fb;color:#234a73;border:1px solid #dce4ef;padding:8px;border-radius:8px;cursor:pointer;font-size:11px;font-weight:700';
+ connectButton.onclick=()=>void connect();
+ connectInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void connect()}});
+ refreshButton.onclick=()=>void checkRemote(true);
+ downloadButton.onclick=exportCurrent;
+ disconnectButton.onclick=disconnect;
+ if(passcode){connectInput.value=passcode;void connect()}
 }
-async function start(){
- mount();
- try{
- const stored=JSON.parse(sessionStorage.getItem(tokenKey)||'null');
- if(stored?.access_token){session=stored;let r=await remote();updateActions();
-   const saved=Number(sessionStorage.getItem(armKey)||0);
-   if(saved&&saved===r.revision){armed=true;onlineRevision=saved;setStatus('Connecté · sauvegarde automatique active','success')}
-   else {armed=false;onlineRevision=null;sessionStorage.removeItem(armKey);setStatus('Connecté · choisissez une copie à ouvrir avant de synchroniser.','info')}
-   updateActions();
- }
- }catch(e){session=null;sessionStorage.removeItem(tokenKey);sessionStorage.removeItem(armKey);setStatus('Reconnectez-vous : '+e.message,'error');updateActions()}
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else void start();
+window.NexisCloud={changed(m){if(m===MODULE)scheduleSave()}};
+window.addEventListener('focus',idleRefresh);
+document.addEventListener('visibilitychange',idleRefresh);
+pollTimer=setInterval(idleRefresh,20000);
+window.addEventListener('beforeunload',e=>{if(armed&&(dirty||isSaving)){e.preventDefault();e.returnValue=''}});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ui);else ui();
 })();
