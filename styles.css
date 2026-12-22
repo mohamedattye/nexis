@@ -448,6 +448,8 @@ canvas {
 .hero-brand__logo-wrap {
   width: 90px;
   height: 90px;
+  min-width: 90px;
+  flex: 0 0 90px;
   border-radius: 18px;
   background: rgba(255,255,255,0.1);
   display: flex;
@@ -457,11 +459,12 @@ canvas {
 }
 
 .hero-brand__logo {
-  width: 80%;
-  height: 80%;
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   object-position: center;
-  transform: translateX(6px); /* ajuste entre 4px et 8px si besoin */
+  transform: none;
 }
 
 .hero-brand__eyebrow {
