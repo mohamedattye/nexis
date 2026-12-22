@@ -119,7 +119,7 @@ function smartDashboard(){
  const blocks=[['urgent','🔴 Entretien urgent / échéance dépassée','À traiter en priorité'],['soon','🟠 À prévoir prochainement','Anticiper l’immobilisation'],['missing','⚪ Informations à compléter','Pour fiabiliser les alertes']];
  if($('ops-maintenance-priority'))$('ops-maintenance-priority').innerHTML=blocks.map(([lvl,title,desc])=>{
   const list=tasks.filter(x=>x.level===lvl);
-  return '<section class="ops-priority-block"><header class="ops-priority-heading"><div><h3>'+title+'</h3><span class="ops-small-description">'+desc+'</span></div><span class="ops-mini-chip '+(lvl==='urgent'?'red':lvl==='soon'?'orange':'')+'">'+nf(list.length)+' à suivre</span></header><div class="ops-priority-items">'+(list.length?list.map(smartTaskRow).join(''):'<div class="ops-priority-plain">Aucun élément dans cette catégorie.</div>')+'</div></section>'
+  return '<section class="ops-priority-block" data-ops-section="'+lvl+'"><header class="ops-priority-heading"><div><h3>'+title+'</h3><span class="ops-small-description">'+desc+'</span></div><span class="ops-mini-chip '+(lvl==='urgent'?'red':lvl==='soon'?'orange':'')+'">'+nf(list.length)+' à suivre</span></header><div class="ops-priority-items">'+(list.length?list.map(smartTaskRow).join(''):'<div class="ops-priority-plain">Aucun élément dans cette catégorie.</div>')+'</div></section>'
  }).join('');
  const mains=db.vehicles.filter(v=>fleetKind(v)==='tractors');
  const latest=latestMaintenances();
@@ -211,6 +211,7 @@ function drawTab(){
  $('panel-vehicles').classList.remove('hidden');$('panel-audit').classList.remove('hidden');$('panel-maint-list').classList.remove('hidden');$('panel-doc-list').classList.remove('hidden');
  $('middle').style.gridTemplateColumns='';$('bottom').style.gridTemplateColumns='';
  if($('ops-home'))$('ops-home').classList.toggle('hidden',tab!=='overview');
+ if(tab==='overview'){$('middle').classList.add('hidden');$('bottom').classList.add('hidden')}
  if(tab!=='overview'){
  $('grid-top').classList.add('hidden');$('middle').classList.add('hidden');$('bottom').classList.add('hidden');
  if(tab==='maintenance'){$('bottom').classList.remove('hidden');$('panel-doc-list').classList.add('hidden');$('bottom').style.gridTemplateColumns='1fr'}
@@ -297,7 +298,7 @@ document.addEventListener('click',e=>{
  if(family){fleetFamily=family.dataset.fleetFamily||family.dataset.opsGoFamily;switchTab('vehicles');draw();return}
  if(e.target.closest('[data-ops-show-maint]')){switchTab('maintenance');return}
  const action=e.target.closest('[data-ops-action]');
- if(action){switchTab('maintenance');return}
+ if(action){const priority=action.dataset.opsAction;switchTab('maintenance');setTimeout(()=>document.querySelector('[data-ops-section="'+priority+'"]')?.scrollIntoView({behavior:'smooth',block:'start'}),180);return}
 });
 document.addEventListener('click',async(e)=>{const file=e.target.closest('[data-open-file]');if(file){await openFile(file.dataset.openFile);return}const n=e.target.closest('[data-new]');if(n){documentNewKind=n.dataset.kind||null;openDrawer(n.dataset.new);return}const b=e.target.closest('[data-edit]');if(b){openDrawer(b.dataset.edit,b.dataset.id);return}const d=e.target.closest('[data-delete]');if(d){deleteRecord(d.dataset.delete,d.dataset.id);return}const k=e.target.closest('[data-mileage]');if(k){openDrawer('mileage',k.dataset.mileage);return}const t=e.target.closest('[data-tab]');if(t){switchTab(t.dataset.tab);return}const t2=e.target.closest('[data-tab-target]');if(t2){switchTab(t2.dataset.tabTarget);return}if(e.target.id==='undo-action'&&lastUndo){try{const f=fileUndoRecent;db=JSON.parse(lastUndo);if(f){if(f.previous)await saveFile(f.id,f.previous);else await removeFile(f.id)}persist();draw();notify('Dernière modification annulée',null)}catch(x){alert('Annulation incomplète : '+x.message)}lastUndo=null;fileUndoRecent=null;return}if(e.target.id==='close-toast'){$('toast-slot').innerHTML='';return}});
 $('close-drawer').onclick=closeDrawer;$('cancel-drawer').onclick=closeDrawer;$('drawer-overlay').addEventListener('click',(e)=>{if(e.target===$('drawer-overlay'))closeDrawer()});document.addEventListener('keydown',(e)=>{if(e.key==='Escape')closeDrawer()});
