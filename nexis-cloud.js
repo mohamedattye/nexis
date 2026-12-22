@@ -29,6 +29,13 @@ function unpack(blob){
 function badge(message,kind){
  if(status){status.textContent=message;status.dataset.kind=kind||'neutral'}
  if(panel){panel.dataset.state=kind||'neutral'}
+ const label=document.querySelector('.hero-meta .hero-chip:last-child');
+ if(label)label.innerHTML=armed? '☁ <b>Supabase actif</b>':'💻 <b>Mode local</b>';
+ const notice=document.getElementById('nexis-storage-notice');
+ if(notice){
+  if(armed)notice.innerHTML='<strong>Sauvegarde en ligne activée.</strong> Les changements sont envoyés à Supabase. Vérifiez le statut « Enregistré en ligne » avant de quitter. Les pièces jointes nécessitent toujours une sauvegarde séparée.';
+  else notice.innerHTML='<strong>Sauvegarde Supabase disponible.</strong> Le module n\'est pas encore connecté. Vos données restent dans ce navigateur. Connectez-le avec le code partagé après avoir exporté une copie JSON.';
+ }
 }
 function exportCurrent(){
  const content=local();if(!content)return;
@@ -144,6 +151,7 @@ function ui(){
  panel=document.createElement('section');
  panel.className='nexis-cloud-bar';
  panel.style.cssText='font-family:inherit;position:relative;z-index:20;margin:10px 0 14px;border:1px solid #dae4f1;border-radius:12px;background:#fff;padding:12px 14px;box-shadow:0 2px 8px #19345208';
+ const rule=document.createElement('style');rule.textContent='.nexis-cloud-bar [hidden]{display:none !important}';document.head.appendChild(rule);
  panel.innerHTML='<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><strong style="color:#1a3d66;font-size:13px">☁ Sauvegarde partagée</strong><span id="nexis-cloud-status" role="status" style="font-size:12px;color:#5d6c80">Non connecté</span><div data-cloud-connect style="margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><input type="password" autocomplete="off" placeholder="Code d’accès partagé" aria-label="Code partagé" style="width:178px;padding:8px;border:1px solid #d5dfea;border-radius:8px;font-size:12px"><button type="button" data-connect style="cursor:pointer;border:0;border-radius:8px;background:#2359a1;color:white;padding:9px 12px;font-size:12px;font-weight:750">Connecter</button><button type="button" data-publish style="cursor:pointer;border:1px solid #d5dfea;border-radius:8px;background:#f3f7fc;color:#1c4d87;padding:9px 12px;font-size:11px;font-weight:700">Publier cet ordinateur</button></div><div data-cloud-controls hidden style="margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><button data-refresh type="button">Actualiser</button><button data-backup type="button">Exporter JSON</button><button data-disconnect type="button">Déconnecter</button></div></div><p style="margin:8px 0 0;color:#8592a3;font-size:10px">Base de données NEXIS · enregistrement après chaque modification · accès partagé temporaire · pièces jointes à sauvegarder séparément.</p>';
  target.insertAdjacentElement('afterend',panel);
  status=panel.querySelector('#nexis-cloud-status');
