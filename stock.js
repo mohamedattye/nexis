@@ -19,7 +19,7 @@ function inDateOrder(d){return d.moves.slice().sort((a,b)=>a.on.localeCompare(b.
 function validate(d){for(const i of d.items){let q=Number(i.opening)||0;if(q<0)throw Error('Stock initial négatif : '+i.name);for(const m of inDateOrder(d).filter(x=>x.itemId===i.id)){q=Math.round((q+Number(m.delta))*1000)/1000;if(q<0)throw Error('Stock insuffisant pour « '+i.name+' » au '+m.on+'. Modifie la date ou la quantité.')}}}
 function status(i){let q=stock(i.id);return q===0?{label:'Rupture',color:'red',rank:0}:q<=Number(i.min||0)?{label:'Sous seuil',color:'orange',rank:1}:{label:'Disponible',color:'green',rank:2}}
 function label(i){let s=status(i);return '<span class="pill '+s.color+'">'+s.label+'</span>'}
-function persist(d,text){validate(d);let old=JSON.stringify(db);d.audit=[{id:id(),at:new Date().toISOString(),text},...(d.audit||[])].slice(0,400);localStorage.setItem(K,JSON.stringify(d));db=d;render();toast(text,old)}
+function persist(d,text){validate(d);let old=JSON.stringify(db);d.audit=[{id:id(),at:new Date().toISOString(),text},...(d.audit||[])].slice(0,400);localStorage.setItem(K,JSON.stringify(d));db=d;window.NexisCloud?.changed('stock');render();toast(text,old)}
 function toast(message,old){clearTimeout(undoTimer);previous=old;$('stock-toast').innerHTML='<div class="toast"><span>✓ '+esc(message)+'</span>'+(old?'<button id="stock-undo">Annuler (10 s)</button>':'')+'<button id="stock-toast-close">✕</button></div>';undoTimer=setTimeout(()=>{previous=null;const b=$('stock-undo');if(b)b.remove()},10000)}
 function itemName(mid){return db.items.find(x=>x.id===mid)?.name||'Article inconnu'}
 function plate(vid){return fleet().vehicles.find(x=>x.id===vid)?.plate||'—'}
@@ -144,7 +144,7 @@ async function importJson(e){
  }catch(err){alert('Import refusé : '+(err?.message||String(err)))}
 }
 document.addEventListener('click',e=>{
- if(e.target.id==='stock-undo'&&previous){try{localStorage.setItem(K,previous);db=JSON.parse(previous);render();toast('Modification annulée',null)}catch(err){alert(err.message)}return}
+ if(e.target.id==='stock-undo'&&previous){try{localStorage.setItem(K,previous);db=JSON.parse(previous);window.NexisCloud?.changed('stock');render();toast('Modification annulée',null)}catch(err){alert(err.message)}return}
  if(e.target.id==='stock-toast-close'){$('stock-toast').innerHTML='';return}
  const q=e.target.closest('[data-stock-new]');if(q){open(q.dataset.stockNew);return}
  const item=e.target.closest('[data-edit-item]');if(item){open('item',item.dataset.editItem);return}
