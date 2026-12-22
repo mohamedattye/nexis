@@ -1,0 +1,114 @@
+/* NEXIS — Centre de pilotage flotte, interface progressive (données inchangées) */
+.ops-home{display:grid;gap:16px;margin:5px 0 14px}
+.ops-home-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:13px 2px 3px}
+.ops-label{font-size:10px;font-weight:850;letter-spacing:1.4px;text-transform:uppercase;color:#8092ad}
+.ops-home-header h2{font-size:25px;color:#142d4b;line-height:1.18;letter-spacing:-.6px;margin:5px 0}
+.ops-home-header p{color:#7a899c;font-size:12px;margin:0}
+.ops-inline-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ops-inline-actions .btn{white-space:nowrap}
+.ops-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ops-counter{width:100%;display:flex;gap:12px;align-items:center;background:#fff;border:1px solid #e8edf4;border-radius:14px;padding:15px 18px;text-align:left;box-shadow:0 4px 15px #21354f05;min-height:86px}
+.ops-counter:hover,.ops-fleet-choice:hover{border-color:#a8c5e7;background:#fbfdff}
+.ops-counter-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;background:#f3f6fb;color:#34618c;font-size:19px}
+.ops-counter.danger .ops-counter-icon{background:#feecee;color:#bf3c50}
+.ops-counter.soon .ops-counter-icon{background:#fff2df;color:#b57418}
+.ops-counter.missing .ops-counter-icon{background:#ebf2ff;color:#3565a2}
+.ops-counter-copy{display:grid;gap:3px}
+.ops-counter-copy strong{font-size:23px;line-height:1.05;color:#1e3654}
+.ops-counter-copy small{font-size:11px;line-height:1.32;color:#687c92;font-weight:690}
+.ops-counter-arrow{margin-left:auto;color:#a5b5c7;font-size:18px}
+.ops-dash-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,.9fr);gap:14px;align-items:stretch}
+.ops-panel{background:#fff;border:1px solid #e7edf6;border-radius:17px;padding:18px 19px;box-shadow:0 5px 19px #1a38550a;min-width:0}
+.ops-panel-title{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:13px}
+.ops-panel-title h3{font-size:16px;color:#1a3554;letter-spacing:-.24px;margin:3px 0 0}
+.ops-panel-title p{font-size:11px;color:#8392a5;margin:5px 0 0}
+.ops-text-button{border:0;background:transparent;color:#2f639c;font-weight:800;font-size:11px;cursor:pointer;padding:9px 0;white-space:nowrap}
+.ops-text-button:hover{text-decoration:underline}
+.ops-task-list{display:flex;flex-direction:column}
+.ops-task{display:flex;align-items:center;gap:11px;border-bottom:1px solid #edf1f6;padding:12px 0}
+.ops-task:last-child{border-bottom:0}
+.ops-severity{width:29px;height:29px;border-radius:9px;display:grid;place-items:center;flex:none;font-size:14px;font-weight:850}
+.ops-severity.danger{background:#fce9eb;color:#b93149}
+.ops-severity.soon{background:#fff2d9;color:#b57517}
+.ops-severity.missing{background:#edf3fb;color:#557396}
+.ops-task-main{min-width:0;flex:1}
+.ops-task-title{font-size:12px;color:#213951;font-weight:800}
+.ops-task-detail{font-size:11px;color:#70839a;line-height:1.5;margin-top:3px}
+.ops-task-when{font-size:11px;color:#b03d4b;font-weight:800;white-space:nowrap}
+.ops-task-when.soon{color:#ad7120}
+.ops-task-when.missing{color:#577392}
+.ops-task-action{color:#335f91;font-size:11px;font-weight:800;border:1px solid #e1e9f2;background:#f8fbff;border-radius:9px;padding:7px 10px;white-space:nowrap;cursor:pointer}
+.ops-task-action:hover{background:#eaf2fd}
+.ops-empty{padding:30px 12px;text-align:center;background:#fafbfd;border:1px dashed #d8e4f0;border-radius:12px;color:#6f829a;font-size:12px;line-height:1.5}
+.ops-fleet-choice{width:100%;display:flex;align-items:center;text-align:left;gap:12px;border:1px solid #e9eef5;border-radius:12px;background:#fff;padding:15px 13px;margin:9px 0;cursor:pointer}
+.ops-fleet-choice-icon{width:38px;height:38px;background:#eef4fc;border-radius:10px;display:grid;place-items:center;font-size:20px;flex:none}
+.ops-fleet-choice-text{flex:1;min-width:0;display:grid;gap:3px}
+.ops-fleet-choice-text strong{font-size:12px;color:#243b58}
+.ops-fleet-choice-text small{font-size:11px;color:#7e8fa3}
+.ops-fleet-choice-total{font-size:20px;font-weight:900;color:#183a67}
+.ops-fleet-choice-arrow{font-size:20px;color:#8ba1bd}
+.ops-side-note{font-size:10px;color:#8d9caf;line-height:1.5;margin:11px 4px 0}
+.ops-next-table{width:100%;border-collapse:collapse;min-width:620px}
+.ops-next-table th{background:#f5f8fc;font-size:10px;letter-spacing:.3px;color:#7587a0;padding:11px 13px;text-align:left;font-weight:800;white-space:nowrap}
+.ops-next-table td{border-bottom:1px solid #eef2f7;padding:13px;font-size:12px;color:#334862}
+.ops-next-table tr:last-child td{border-bottom:0}
+.ops-next-table tr:hover td{background:#fafcff}
+.ops-next-table .ops-plate{font-weight:850;color:#1d3c60}
+.ops-next-table .ops-km{font-variant-numeric:tabular-nums;font-weight:750}
+.ops-next-table .ops-subtle{color:#8797aa;font-size:11px}
+.ops-next-table .ops-inline-edit{border:1px solid #e5ebf4;border-radius:9px;background:#fff;color:#2b629f;font-size:11px;font-weight:850;padding:7px 10px}
+.ops-next-table .ops-inline-edit:hover{background:#eaf2fd}
+.ops-next-table .ops-warn{font-weight:800;color:#bc424f}
+.ops-next-table .ops-soon{font-weight:800;color:#b37620}
+.ops-next-table .ops-good{font-weight:750;color:#337454}
+.ops-next-table .ops-missing{font-weight:750;color:#73859b}
+.ops-tracker-table{overflow-x:auto;border:1px solid #e9eff6;border-radius:12px}
+.ops-panel-footer{display:flex;justify-content:flex-end;padding-top:11px;border-top:1px solid #eff3f8;margin-top:8px}
+.ops-mini-chip{font-size:11px;padding:4px 8px;background:#f2f5fa;color:#617b99;border-radius:8px;font-weight:850}
+.ops-mini-chip.red{background:#fcecee;color:#ae3e4b}
+.ops-mini-chip.orange{background:#fff1db;color:#a5731d}
+.ops-fleet-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:11px 0 17px;border-bottom:1px solid #e8eef6;padding-bottom:12px}
+.ops-fleet-tab{border:1px solid #e4ebf5;background:#fff;border-radius:10px;padding:11px 14px;font-size:12px;font-weight:800;color:#647c98;cursor:pointer;display:flex;align-items:center;gap:8px}
+.ops-fleet-tab span{border-radius:8px;background:#edf2f8;padding:3px 7px;font-size:10px}
+.ops-fleet-tab.active{border-color:#a9c6e9;color:#1e5a9a;background:#eaf2fe}
+.ops-fleet-tab.active span{background:#d5e6fc}
+.ops-mainlist-title{font-size:12px;color:#7588a0;margin:5px 0 14px}
+.ops-mainlist-title strong{color:#24486d}
+.ops-vehicles-table th{background:#f3f7fc}
+.ops-vehicles-table td{padding-top:14px;padding-bottom:14px}
+.ops-vehicles-table .ops-vehicle-small{color:#8798ad;font-size:10px;margin-top:4px}
+.ops-priority-groups{display:grid;gap:14px;padding-bottom:8px}
+.ops-priority-block{border:1px solid #e8edf5;border-radius:13px;overflow:hidden}
+.ops-priority-heading{padding:12px 14px;border-bottom:1px solid #edf0f5;background:#fafbfd;display:flex;align-items:center;justify-content:space-between;gap:9px}
+.ops-priority-heading h3{font-size:13px;color:#1c3a5a;margin:0}
+.ops-priority-heading .ops-small-description{font-size:11px;color:#7a8da1}
+.ops-priority-items{padding:0 14px}
+.ops-priority-plain{padding:13px 14px;font-size:12px;color:#8496ad}
+.ops-maintenance-title{margin:5px 0 15px}
+.ops-maintenance-title h2{font-size:19px;letter-spacing:-.25px;color:#1b3857;margin:4px 0}
+.ops-maintenance-title p{font-size:12px;color:#7b8ca1;margin:0}
+.ops-history-details{border:1px solid #e4eaf3;border-radius:13px;margin-top:21px;overflow:hidden}
+.ops-history-details>summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;background:#f7f9fd;padding:15px;color:#2e4e71;font-size:12px;font-weight:850;list-style:none}
+.ops-history-details>summary::-webkit-details-marker{display:none}
+.ops-history-details[open]>summary{border-bottom:1px solid #e5ebf4}
+.ops-history-details>div{padding:14px}
+.ops-history-details>div>.list-toolbar{margin-bottom:12px}
+.ops-priority-info{margin-top:9px;color:#8695a8;font-size:11px;line-height:1.55}
+.ops-family-subtitle{font-size:11px;color:#7b8b9c;margin:4px 0 0}
+.ops-panel .table-buttons{gap:5px}
+.ops-home-header button{box-shadow:none}
+body:has(#ops-home) #stats{display:none!important}
+body:has(#ops-home) #grid-top{display:none!important}
+body:has(#ops-home) #payment-panel{display:none!important}
+body:has(#ops-home) #panel-vehicles .ops-native-placeholder{display:none}
+body:has(#ops-home) .hero .hero-chip:not(:last-child){display:none}
+body:has(#ops-home) .hero{padding-top:16px;padding-bottom:16px}
+body:has(#ops-home) .hero h1{font-size:23px}
+body:has(#ops-home) .hero p{font-size:11px}
+body:has(#ops-home) .hero .mark{width:61px;height:61px}
+body:has(#ops-home) .topnav{margin-bottom:9px}
+body:has(#ops-home) #panel-vehicles{padding:19px}
+body:has(#ops-home) .doc-group:not([open])>summary{padding:13px 15px}
+@media(max-width:1040px){.ops-dash-grid{grid-template-columns:1fr}.ops-fleet-choice{margin:7px 0}}
+@media(max-width:760px){.ops-summary{grid-template-columns:1fr 1fr}.ops-summary .ops-counter:last-child{grid-column:1/-1}.ops-home-header h2{font-size:22px}.ops-panel{padding:14px}.ops-home-header{align-items:flex-start}.ops-next-table{min-width:600px}.ops-fleet-tabs{flex-direction:column}.ops-fleet-tab{width:100%;justify-content:space-between}.ops-priority-heading{align-items:flex-start}.ops-task-when{white-space:normal}.ops-task-action{padding:7px}}
+@media(max-width:440px){.ops-summary{grid-template-columns:1fr}.ops-summary .ops-counter:last-child{grid-column:auto}.ops-inline-actions{width:100%}.ops-inline-actions button{flex:1}.ops-home-header{gap:10px}.ops-counter{min-height:76px;padding:13px}.ops-panel-title{align-items:center}.ops-task{gap:7px;flex-wrap:wrap}.ops-task-when{margin-left:40px}.ops-task-action{margin-left:auto}}
