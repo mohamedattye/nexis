@@ -47,7 +47,7 @@ const dataForExport=(d)=>({version:1,exportedAt:new Date().toISOString(),vehicle
 function getSaved(){try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.vehicles)&&Array.isArray(v.maintenances)&&Array.isArray(v.documents))return {vehicles:v.vehicles,maintenances:v.maintenances,documents:v.documents,audit:Array.isArray(v.audit)?v.audit:[]}}catch(e){}return examples()}
 let db=getSaved(),tab='overview',mode=null,editingId=null,lastUndo=null,undoTimeout=null;
 let documentNewKind=null;
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){alert('Stockage du navigateur saturé ou indisponible. Exportez une sauvegarde JSON.');return false}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(db));window.NexisCloud?.changed('fleet');return true}catch(e){alert('Stockage du navigateur saturé ou indisponible. Exportez une sauvegarde JSON.');return false}}
 function vehicle(id){return db.vehicles.find(v=>v.id===id)}
 function plate(id){return vehicle(id)?.plate||'Parc général'}
 function maintStatus(x){const v=vehicle(x.vehicleId);const k=x.nextKm==null||x.nextKm===''?null:Number(x.nextKm)-Number(v?.km||0);const d=day(x.nextDate);if((k!==null&&k<=0)||(d!==null&&d<=0))return {label:'À traiter',color:'red',sort:0};if((k!==null&&k<=3000)||(d!==null&&d<=30))return {label:'Bientôt',color:'orange',sort:1};if(x.nextKm!=null&&x.nextKm!==''||x.nextDate)return {label:'À jour',color:'green',sort:2};if(day(x.date)!==null&&day(x.date)>0)return {label:'Planifié',color:'blue',sort:3};return {label:'Réalisé',color:'gray',sort:4}}
