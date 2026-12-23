@@ -9,7 +9,7 @@ const BASE_KEY='nexis_ops_last_synced_'+MODULE;
 const ENDPOINT='https://ifspadsghwizzjofcscf.supabase.co/functions/v1/nexis-ops-sync?module='+MODULE;
 let passcode=localStorage.getItem(SECRET_KEY)||sessionStorage.getItem(SECRET_KEY)||'', revision=0, armed=false;
 let isSaving=false, isLoading=false, dirty=false, changedAgain=false, saveTimer=null, pollTimer=null, newerOnline=false;
-let panel,status,connectInput,connectButton,downloadButton,disconnectButton,refreshButton,publishButton;
+let panel,status,connectInput,connectButton,downloadButton,disconnectButton,refreshButton,publishButton,loadButton;
 function local(){return localStorage.getItem(LOCAL_KEY)}
 // A canonical fingerprint helps decide whether the local copy may safely receive remote changes.
 function canonical(value,root=true){
@@ -53,6 +53,13 @@ function payload(){
 function unpack(blob){
  const candidate=MODULE==='stock'?(blob&&blob.stock):blob;
  return validate(candidate);
+}
+function description(value){
+ const x=validate(value);
+ return MODULE==='fleet' ? x.vehicles.length+' véhicules, '+x.maintenances.length+' entretiens, '+x.documents.length+' documents' : x.items.length+' références de stock, '+x.moves.length+' mouvements';
+}
+function cloudDate(d){
+ const date=new Date(d||'');return Number.isFinite(date.getTime())?date.toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}):'date non disponible';
 }
 function badge(message,kind){
  if(status){status.textContent=message;status.dataset.kind=kind||'neutral'}
@@ -98,6 +105,22 @@ async function publishLocal(){
  }catch(err){badge('Envoi interrompu : '+err.message+' · aucune donnée locale supprimée.','error')}
  finally{isLoading=false}
 }
+async function loadRemoteConfirm(){
+ if(isLoading||isSaving||dirty){badge('Une sauvegarde est en cours. Conservez vos données locales.','warning');return}
+ isLoading=true;
+ try{
+  const remote=await request('GET'),newData=unpack(remote.payload),existing=local();
+  const localDesc=existing?description(JSON.parse(existing)):'aucune donnée locale';
+  const remoteDesc=description(newData);
+  if(!confirm('CHARGER SUPABASE — Cela remplacera les informations actuellement présentes sur CET ordinateur.\\n\\nOrdinateur : '+localDesc+'\\nSupabase : '+remoteDesc+'\\nDernière mise à jour cloud : '+cloudDate(remote.updated_at)+'\\n\\nUne copie JSON de cet ordinateur sera téléchargée avant remplacement. Si les données les plus récentes sont ici, choisissez plutôt « Publier cet ordinateur ». Continuer ?'))return;
+  if(existing)exportCurrent();
+  localStorage.setItem(LOCAL_KEY,JSON.stringify(newData));
+  markSynced(newData);
+  rememberAccess();
+  location.reload();
+ }catch(e){badge('Chargement impossible : '+e.message+'. Les données locales sont conservées.','error')}
+ finally{isLoading=false}
+}
 function idleRefresh(){
  if(!armed||isSaving||isLoading||dirty||newerOnline||document.visibilityState==='hidden')return;
  void checkRemote(false);
@@ -127,7 +150,7 @@ async function checkRemote(manual){
   localStorage.setItem(LOCAL_KEY,newData);
   revision=remote.revision;markSynced(remoteValue);newerOnline=false;badge('Données reçues · actualisation','success');
   location.reload();
- } else if(manual)badge('En ligne · données à jour','success');
+ } else if(manual)badge('Consultation Supabase réussie · dernière mise à jour centrale : '+cloudDate(remote.updated_at),'success');
  }catch(e){badge('Vérification impossible : '+e.message,'warning')}
  finally{isLoading=false}
 }
@@ -164,7 +187,10 @@ async function connect(auto=false){
   // when it is an unchanged copy of the last confirmed server version.
   const safeAuto=auto&&localUnchanged();
   if(!safeAuto){
-  if(!confirm('Première synchronisation NEXIS ('+(MODULE==='fleet'?'flotte':'stock')+'). Charger la copie Supabase sur cet ordinateur ?\n\nSi cet ordinateur contient les données les plus récentes, cliquez sur Annuler puis choisissez « Publier cet ordinateur ». Une sauvegarde JSON locale sera téléchargée avant tout remplacement.')){badge('Aucune donnée remplacée. Utilisez « Publier cet ordinateur » si cette copie est la plus récente.','neutral');return}
+    armed=false;
+    loadButton.hidden=false;
+    badge('Attention : données locales différentes de Supabase. Ici : '+(old?description(JSON.parse(old)):'aucune donnée')+' · Supabase : '+description(remoteValue)+' (du '+cloudDate(remote.updated_at)+'). Aucun remplacement effectué. Choisissez une copie et conservez un JSON.','warning');
+    return;
   }
   if(old&&!safeAuto)exportCurrent();
   localStorage.setItem(LOCAL_KEY,newData);
@@ -175,7 +201,7 @@ async function connect(auto=false){
  markSynced(remoteValue);rememberAccess();
  panel.querySelector('[data-cloud-controls]').hidden=false;
  panel.querySelector('[data-cloud-connect]').hidden=true;
- badge('Enregistré en ligne ✓ · synchronisation active','success');
+ badge('Connexion Supabase active · copie centrale du '+cloudDate(remote.updated_at)+' · aucun nouvel enregistrement confirmé sur cet appareil.','success');
  }catch(e){badge('Impossible de se connecter : '+e.message,'error');passcode=''}
  finally{connectButton.disabled=false}
 }
@@ -195,15 +221,15 @@ function ui(){
  panel.className='nexis-cloud-bar';
  panel.style.cssText='font-family:inherit;position:relative;z-index:1;margin:10px 0 14px;border:1px solid #dae4f1;border-radius:12px;background:#fff;padding:12px 14px;box-shadow:0 2px 8px #19345208';
  const rule=document.createElement('style');rule.textContent='.nexis-cloud-bar [hidden]{display:none !important}';document.head.appendChild(rule);
- panel.innerHTML='<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><strong style="color:#1a3d66;font-size:13px">☁ Sauvegarde automatique</strong><span id="nexis-cloud-status" role="status" style="font-size:12px;color:#5d6c80">Non connecté</span><div data-cloud-connect style="margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><input type="password" autocomplete="off" placeholder="Code d’accès partagé" aria-label="Code partagé" style="width:178px;padding:8px;border:1px solid #d5dfea;border-radius:8px;font-size:12px"><button type="button" data-connect style="cursor:pointer;border:0;border-radius:8px;background:#2359a1;color:white;padding:9px 12px;font-size:12px;font-weight:750">Connecter</button><button type="button" data-publish style="cursor:pointer;border:1px solid #d5dfea;border-radius:8px;background:#f3f7fc;color:#1c4d87;padding:9px 12px;font-size:11px;font-weight:700">Publier cet ordinateur</button></div><div data-cloud-controls hidden style="margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><button data-refresh type="button">Actualiser</button><button data-backup type="button">Exporter JSON</button><button data-disconnect type="button">Déconnecter</button></div></div><p style="margin:8px 0 0;color:#8592a3;font-size:10px">Supabase NEXIS · connexion mémorisée sur cet appareil · chaque modification s’enregistre automatiquement · pièces jointes à sauvegarder séparément.</p>';
+ panel.innerHTML='<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><strong style="color:#1a3d66;font-size:13px">☁ Sauvegarde automatique</strong><span id="nexis-cloud-status" role="status" style="font-size:12px;color:#5d6c80">Non connecté</span><div data-cloud-connect style="margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><input type="password" autocomplete="off" placeholder="Code d’accès partagé" aria-label="Code partagé" style="width:178px;padding:8px;border:1px solid #d5dfea;border-radius:8px;font-size:12px"><button type="button" data-connect style="cursor:pointer;border:0;border-radius:8px;background:#2359a1;color:white;padding:9px 12px;font-size:12px;font-weight:750">Connecter</button><button type="button" data-publish style="cursor:pointer;border:1px solid #d5dfea;border-radius:8px;background:#f3f7fc;color:#1c4d87;padding:9px 12px;font-size:11px;font-weight:700">Publier cet ordinateur</button><button type="button" data-load hidden style="cursor:pointer;border:1px solid #d5dfea;border-radius:8px;background:#fff;color:#1c4d87;padding:9px 12px;font-size:11px;font-weight:700">Charger Supabase</button></div><div data-cloud-controls hidden style="margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap"><button data-refresh type="button">Actualiser</button><button data-backup type="button">Exporter JSON</button><button data-disconnect type="button">Déconnecter</button></div></div><p style="margin:8px 0 0;color:#8592a3;font-size:10px">Supabase NEXIS · connexion mémorisée sur cet appareil · chaque modification s’enregistre automatiquement · pièces jointes à sauvegarder séparément.</p>';
  target.insertAdjacentElement('afterend',panel);
  status=panel.querySelector('#nexis-cloud-status');
  connectInput=panel.querySelector('input');connectButton=panel.querySelector('[data-connect]');
  refreshButton=panel.querySelector('[data-refresh]');
  downloadButton=panel.querySelector('[data-backup]');
- disconnectButton=panel.querySelector('[data-disconnect]');publishButton=panel.querySelector('[data-publish]');
+ disconnectButton=panel.querySelector('[data-disconnect]');publishButton=panel.querySelector('[data-publish]');loadButton=panel.querySelector('[data-load]');
  for(const btn of [refreshButton,downloadButton,disconnectButton])btn.style.cssText='background:#f2f6fb;color:#234a73;border:1px solid #dce4ef;padding:8px;border-radius:8px;cursor:pointer;font-size:11px;font-weight:700';
- connectButton.onclick=()=>void connect();publishButton.onclick=()=>{passcode=(connectInput?.value||'').trim()||passcode;if(!passcode){badge('Saisissez le code d’accès partagé.','warning');return}void publishLocal()};
+ connectButton.onclick=()=>void connect();loadButton.onclick=()=>{passcode=(connectInput?.value||'').trim()||passcode;void loadRemoteConfirm()};publishButton.onclick=()=>{passcode=(connectInput?.value||'').trim()||passcode;if(!passcode){badge('Saisissez le code d’accès partagé.','warning');return}void publishLocal()};
  connectInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void connect()}});
  refreshButton.onclick=()=>void checkRemote(true);
  downloadButton.onclick=exportCurrent;
