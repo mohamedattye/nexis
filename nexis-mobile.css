@@ -1,0 +1,168 @@
+/* NEXIS • Interface mobile partagée.
+   Présentation uniquement : ne change ni les sauvegardes, ni les tables Supabase. */
+@media (max-width: 767px) {
+  :root { color-scheme: light; }
+  html { -webkit-text-size-adjust:100%; scroll-padding-top: 12px; }
+  body { overflow-x: hidden; }
+  button, a, input, select, textarea { touch-action: manipulation; }
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size:16px !important; max-width:100%; }
+  .wrap, .container { width:100%; max-width:100%; padding:10px 12px calc(28px + env(safe-area-inset-bottom)); }
+  .hero { border-radius:16px; padding:13px 14px; gap:10px; flex-wrap:wrap; }
+  .hero .brand { align-items:center; gap:11px; min-width:0; }
+  .hero .brand > div:last-child { min-width:0; }
+  .hero .mark, body:has(#ops-home) .hero .mark { width:47px; height:47px; border-radius:13px; flex:none; }
+  .hero .mark img { width:100%; max-width:42px; height:42px; object-fit:contain; }
+  .hero .eyebrow { font-size:9px; letter-spacing:.9px; }
+  .hero h1, body:has(#ops-home) .hero h1 { font-size:19px; line-height:1.15; }
+  .hero p, body:has(#ops-home) .hero p { display:none; }
+  .hero .hero-meta { display:flex !important; margin-left:auto; }
+  .hero .hero-meta .hero-chip:not(:last-child) { display:none !important; }
+  .hero .hero-meta .hero-chip:last-child { display:inline-flex; padding:6px 10px; font-size:11px; }
+  .topnav { margin:7px 0 10px; padding:6px; gap:4px; display:flex; justify-content:flex-start; flex-wrap:nowrap; white-space:nowrap; overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; scrollbar-width:none; scroll-snap-type:x proximity; }
+  .topnav::-webkit-scrollbar, .tabs::-webkit-scrollbar {display:none;}
+  .topnav a { flex:0 0 auto; min-height:42px; display:inline-flex; align-items:center; justify-content:center; padding:9px 12px; font-size:12px; scroll-snap-align:start; }
+  .notice { padding:10px 12px; font-size:11px; line-height:1.5; }
+  .subnav { display:flex; flex-direction:column; align-items:stretch; gap:7px; padding:9px 11px; }
+  .subnav > .module { display:none; }
+  .subnav .tabs { display:flex; flex-wrap:nowrap; justify-content:flex-start; gap:6px; width:100%; overflow-x:auto; padding-bottom:4px; -webkit-overflow-scrolling:touch; scroll-snap-type:x proximity; scrollbar-width:none; }
+  .subnav .tabs button { flex:0 0 auto; min-height:43px; padding:9px 13px; scroll-snap-align:start; font-size:12px; }
+  .subnav > .toolbar { width:100%; display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .subnav > .toolbar .btn, .stock-tools .toolbar .btn { min-height:44px; padding:9px 10px; font-size:11px; }
+  .nexis-cloud-bar { margin:8px 0 12px !important; padding:11px 12px !important; }
+  .nexis-cloud-bar > div:first-child { display:grid !important; grid-template-columns:1fr; align-items:stretch !important; gap:8px !important; }
+  .nexis-cloud-bar #nexis-cloud-status { display:block; overflow-wrap:anywhere; line-height:1.45; font-size:11px !important; }
+  .nexis-cloud-bar [data-cloud-connect] { margin:0 !important; display:grid !important; grid-template-columns:minmax(0,1fr) auto; gap:7px !important; align-items:stretch !important; }
+  .nexis-cloud-bar [data-cloud-connect] input { width:100% !important; min-width:0; min-height:44px; }
+  .nexis-cloud-bar [data-cloud-connect] button { min-height:44px; font-size:11px !important; padding:9px !important; }
+  .nexis-cloud-bar [data-publish],.nexis-cloud-bar [data-load] { grid-column:1 / -1; }
+  .nexis-cloud-bar [data-cloud-controls] { margin:0 !important; display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px !important; }
+  .nexis-cloud-bar [data-cloud-controls] button { padding:10px 5px !important; min-height:43px; font-size:11px !important; min-width:0; }
+  .nexis-cloud-bar > p:last-child { font-size:10px; line-height:1.5; overflow-wrap:anywhere; }
+  .nexis-cloud-bar [hidden] { display:none !important; }
+  .btn, .icon-btn { min-height:42px; }
+  .icon-btn { min-width:42px; padding:0 10px; }
+  .card, .ops-panel { border-radius:14px; }
+  .list-toolbar { gap:10px; }
+  .list-toolbar > .toolbar { width:100%; }
+  .list-toolbar .search,.list-toolbar .select { max-width:none; }
+  .drawer-overlay { z-index:100; }
+  .drawer { width:100%; max-width:none; height:100dvh; max-height:100dvh; overflow-y:auto; overscroll-behavior:contain; padding:17px 15px calc(16px + env(safe-area-inset-bottom)); box-shadow:none; }
+  .drawer-head { position:sticky; top:-17px; z-index:2; background:#fff; padding:5px 0 12px; border-bottom:1px solid #e8edf5; margin-bottom:14px; }
+  .drawer-head h2 { font-size:19px; line-height:1.2; }
+  .drawer-foot { position:sticky; bottom:0; z-index:3; background:white; padding:13px 0 calc(6px + env(safe-area-inset-bottom)); box-shadow:0 -8px 20px #fff; margin-top:14px; }
+  .drawer-foot .btn { min-height:46px; }
+  body:has(.drawer-overlay.show) { overflow:hidden; }
+  .formgrid { grid-template-columns:1fr; }
+  .field input,.field select,.field textarea { padding:12px; min-height:46px; }
+  .toast { left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); max-width:none; font-size:12px; padding:10px 12px; }
+  .ops-home { gap:11px; margin:6px 0 13px; }
+  .ops-home-header { align-items:stretch; gap:11px; margin:3px 1px; }
+  .ops-home-header h2 { font-size:21px; margin:3px 0; }
+  .ops-home-header p { font-size:11px; }
+  .ops-inline-actions { width:100%; display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .ops-inline-actions .btn { min-height:46px; white-space:normal; padding:8px; }
+  .ops-summary { display:grid; grid-template-columns:1fr 1fr !important; gap:8px; }
+  .ops-summary .ops-counter:last-child { grid-column:1 / -1 !important; }
+  .ops-counter { min-height:73px; padding:12px; gap:9px; }
+  .ops-counter-icon { width:33px; height:33px; font-size:17px; flex:none; }
+  .ops-counter-copy strong { font-size:20px; }
+  .ops-counter-copy small { font-size:10px; }
+  .ops-counter-arrow { display:none; }
+  .ops-panel { padding:13px; }
+  .ops-panel-title { gap:6px; align-items:flex-start; }
+  .ops-panel-title h3 { font-size:15px; }
+  .ops-panel-title p { font-size:10px; }
+  .ops-task { flex-wrap:wrap; gap:8px; padding:11px 0; }
+  .ops-severity { flex:none; }
+  .ops-task-main { flex:1 1 calc(100% - 45px); }
+  .ops-task-action { margin-left:37px; min-height:39px; padding:8px 14px; }
+  .ops-fleet-choice { padding:11px; min-height:65px; }
+  .ops-fleet-choice-icon { width:34px; height:34px; }
+  .ops-fleet-choice-total { font-size:19px; }
+  .ops-fleet-tab { min-height:45px; }
+  .ops-priority-heading { flex-wrap:wrap; }
+  .ops-tracker-table { overflow:visible; border:0; }
+  .ops-next-table { display:block; min-width:0; }
+  .ops-next-table thead { display:none; }
+  #ops-mileage-body { display:grid; gap:10px; }
+  #ops-mileage-body tr { display:grid; grid-template-columns:1fr; gap:0; border:1px solid #e1e9f3; border-radius:13px; padding:10px 12px; background:white; box-shadow:0 4px 11px #1d385509; }
+  #ops-mileage-body td { display:flex; justify-content:space-between; align-items:center; white-space:normal; gap:12px; padding:8px 0; border-bottom:1px solid #f0f3f8; text-align:right; font-size:12px; min-width:0; }
+  #ops-mileage-body td:first-child {display:block; text-align:left; font-size:14px; }
+  #ops-mileage-body td:last-child { border-bottom:0; justify-content:flex-end; }
+  #ops-mileage-body td:nth-child(2)::before { content:"KM actuel"; }
+  #ops-mileage-body td:nth-child(3)::before { content:"Prochaine échéance"; }
+  #ops-mileage-body td:nth-child(4)::before { content:"Distance restante"; }
+  #ops-mileage-body td:nth-child(5)::before { content:"Priorité"; }
+  #ops-mileage-body td::before { color:#6b7e94; text-align:left; font-weight:750; font-size:11px; }
+  #ops-mileage-body .ops-inline-edit { min-height:43px; }
+  /* Convertir les tableaux importants en fiches pour éviter un défilement horizontal permanent. */
+  .tables:has(#vehicle-body), .tables:has(#stock-rows), .tables:has(#stock-moves) { overflow:visible; }
+  .table:has(#vehicle-body), .table:has(#stock-rows), .table:has(#stock-moves) { display:block; min-width:0; width:100%; }
+  .table:has(#vehicle-body) thead, .table:has(#stock-rows) thead, .table:has(#stock-moves) thead { display:none; }
+  #vehicle-body, #stock-rows, #stock-moves { display:grid; gap:10px; }
+  #vehicle-body tr, #stock-rows tr, #stock-moves tr { display:grid; padding:9px 12px; border:1px solid #e3eaf4; border-radius:13px; background:#fff; box-shadow:0 4px 12px #243d5907; }
+  #vehicle-body td, #stock-rows td, #stock-moves td { display:flex; white-space:normal; align-items:center; justify-content:space-between; gap:8px; padding:8px 0; border-bottom:1px solid #f0f3f8; text-align:right; overflow-wrap:anywhere; }
+  #vehicle-body td:first-child, #stock-rows td:first-child, #stock-moves td:first-child { display:block; text-align:left; font-size:14px; }
+  #vehicle-body td:last-child, #stock-rows td:last-child, #stock-moves td:last-child { justify-content:flex-end; border-bottom:0; }
+  #vehicle-body td::before, #stock-rows td::before, #stock-moves td::before { color:#6e8097; font-size:11px; font-weight:750; text-align:left; flex:none; }
+  #vehicle-body td:nth-child(2)::before {content:"Véhicule";}
+  #vehicle-body td:nth-child(3)::before {content:"Chauffeur";}
+  #vehicle-body td:nth-child(4)::before {content:"Kilométrage";}
+  #vehicle-body td:nth-child(5)::before {content:"Statut";}
+  #stock-rows td:nth-child(2)::before {content:"Catégorie";}
+  #stock-rows td:nth-child(3)::before {content:"Disponible";}
+  #stock-rows td:nth-child(4)::before {content:"Seuil mini.";}
+  #stock-rows td:nth-child(5)::before {content:"Prix unitaire";}
+  #stock-rows td:nth-child(6)::before {content:"État";}
+  #stock-moves td:nth-child(2)::before {content:"Opération";}
+  #stock-moves td:nth-child(3)::before {content:"Article";}
+  #stock-moves td:nth-child(4)::before {content:"Quantité";}
+  #stock-moves td:nth-child(5)::before {content:"Véhicule";}
+  #stock-moves td:nth-child(6)::before {content:"Observation";}
+  #stock-rows .table-buttons, #stock-moves .table-buttons, #vehicle-body .table-buttons {display:flex; flex-wrap:wrap; gap:7px;}
+  #stock-rows td[colspan], #stock-moves td[colspan], #vehicle-body td[colspan] {display:block; text-align:left; border:0;}
+  .stock-main, .stock-stats { grid-template-columns:1fr 1fr; gap:9px; }
+  .stock-main { grid-template-columns:1fr !important; }
+  .stock-main .card-head { flex-direction:column; align-items:stretch; gap:11px; }
+  .stock-main .card-head .toolbar { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .stock-main .card-head .btn {min-height:44px;}
+  .stock-tools { padding:11px; margin:9px 0; }
+  .stock-tools .toolbar { display:grid; grid-template-columns:1fr 1fr; width:100%; gap:7px; }
+  .stock-tools .toolbar .btn:last-child {grid-column:1/-1;}
+  .stock-filter { gap:8px; }
+  .stock-filter .search {min-width:0; flex-basis:100%; width:100%;}
+  .stock-filter .select {min-width:0; max-width:none; flex:1;}
+  .stock-history .list-toolbar .toolbar {display:grid; grid-template-columns:1fr; }
+  .stock-history .list-toolbar .toolbar .search { min-width:0; width:100%; }
+  .stock-tip {display:none;}
+  /* Page Courses : garder le formulaire de saisie utilisable et les liens d'accès rapide. */
+  .container .hero-v2 {padding:16px; border-radius:17px; margin-bottom:11px;}
+  .hero-v2__top {display:block;}
+  .hero-brand {align-items:center;gap:10px;}
+  .hero-brand__logo-wrap {width:58px;height:58px;min-width:58px;flex:0 0 58px;border-radius:12px;}
+  .hero-brand__eyebrow {font-size:10px;letter-spacing:1px;}
+  .hero-v2__title {font-size:20px;line-height:1.17;margin:0 0 4px;}
+  .hero-v2__subtitle {display:none;}
+  .hero-v2__badges {display:none;}
+  .container > nav[aria-label="Module Flotte et maintenance"] {display:grid!important; grid-template-columns:1fr 1fr; gap:8px; margin:9px 0 13px!important; }
+  .container > nav[aria-label="Module Flotte et maintenance"] a {min-width:0; padding:11px 8px!important;margin:0!important;font-size:12px!important;white-space:normal;text-align:center;justify-content:center;}
+  .container .kpi-strip {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 13px;}
+  .container .kpi-box {padding:12px;border-radius:15px;gap:7px;min-width:0;}
+  .container .kpi-box__icon {width:31px;height:31px;min-width:31px;font-size:17px;border-radius:9px;}
+  .container .kpi-box p {font-size:10px;line-height:1.2;}
+  .container .kpi-box h3 {font-size:14px;overflow-wrap:anywhere;}
+  .container .eco-strip,.container .summary-grid {grid-template-columns:1fr 1fr;}
+  .container .layout {display:grid;grid-template-columns:1fr;}
+  .container .card {padding:14px;border-radius:16px;}
+  .container .card-head h2 {font-size:17px;}
+  .container .form-grid {display:grid;grid-template-columns:1fr!important;}
+  .container .form-grid input,.container .form-grid select {width:100%;}
+  .container .table-wrapper {overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch;}
+  .container .table-wrapper table {min-width:550px;}
+}
+@media (max-width: 380px) {
+  .ops-inline-actions {grid-template-columns:1fr;}
+  .ops-summary {grid-template-columns:1fr!important;}
+  .ops-summary .ops-counter:last-child {grid-column:auto!important;}
+  .container > nav[aria-label="Module Flotte et maintenance"] {grid-template-columns:1fr;}
+}
