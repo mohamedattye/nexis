@@ -1,0 +1,20 @@
+{
+  "name": "NEXIS | Pilotage Logistique",
+  "short_name": "NEXIS",
+  "description": "Courses, flotte, entretien et stock atelier NEXIS.",
+  "id": "/index.html",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f3f6fc",
+  "theme_color": "#101f3d",
+  "lang": "fr",
+  "icons": [
+    {
+      "src": "/assets/logo-nexis.png",
+      "sizes": "500x500",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
