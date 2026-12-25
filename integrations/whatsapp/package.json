@@ -1,0 +1,14 @@
+{
+  "name": "nexis-whatsapp-course-intake",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node server.mjs", "check": "node --check server.mjs" },
+  "dependencies": {
+    "@supabase/supabase-js": "2.89.0",
+    "express": "5.2.1",
+    "openai": "6.15.0",
+    "twilio": "5.9.0"
+  }
+}
